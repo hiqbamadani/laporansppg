@@ -243,46 +243,52 @@ export function AuthGate() {
           </p>
         </div>
 
-        {/* Right: Deep Navy Summary Panel */}
-        <div className="lg:col-span-5 bg-[#0F2744] text-slate-100 p-8 sm:p-10 flex flex-col justify-between">
+        {/* Right: Bright Summary Panel */}
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#F0FDFA] via-[#EFF6FF] to-[#FFF7ED] border-t lg:border-t-0 lg:border-l border-[#E2E6EC] text-[#1E293B] p-8 sm:p-10 flex flex-col justify-between">
           <div>
-            <p className="text-xs font-semibold text-[#5EEAD4]">Ringkasan Fitur</p>
+            <p className="text-xs font-bold text-[#0D9488]">Ringkasan Fitur</p>
             <div className="mt-5 space-y-4">
               <div className="flex items-start gap-3">
-                <Layers className="w-4 h-4 text-[#5EEAD4] mt-0.5 shrink-0" />
-                <p className="text-sm text-slate-200">
-                  <span className="font-semibold text-white">Rekap Harian 3 Dapur</span> — hitung otomatis bagian PAGU, NGASEM, dan TUGUREJO.
+                <div className="w-7 h-7 rounded-lg bg-[#CCFBF1] flex items-center justify-center shrink-0">
+                  <Layers className="w-4 h-4 text-[#0F766E]" />
+                </div>
+                <p className="text-sm text-[#334155]">
+                  <span className="font-semibold text-[#0F172A]">Rekap Harian 3 Dapur</span> — hitung otomatis bagian PAGU, NGASEM, dan TUGUREJO.
                 </p>
               </div>
               <div className="flex items-start gap-3">
-                <Calculator className="w-4 h-4 text-[#60A5FA] mt-0.5 shrink-0" />
-                <p className="text-sm text-slate-200">
-                  <span className="font-semibold text-white">Persentase Fleksibel</span> — ubah persentase, tambah atau hapus penerima kapan saja.
+                <div className="w-7 h-7 rounded-lg bg-[#DBEAFE] flex items-center justify-center shrink-0">
+                  <Calculator className="w-4 h-4 text-[#1D4ED8]" />
+                </div>
+                <p className="text-sm text-[#334155]">
+                  <span className="font-semibold text-[#0F172A]">Persentase Fleksibel</span> — ubah persentase, tambah atau hapus penerima kapan saja.
                 </p>
               </div>
               <div className="flex items-start gap-3">
-                <BookOpenCheck className="w-4 h-4 text-[#FB923C] mt-0.5 shrink-0" />
-                <p className="text-sm text-slate-200">
-                  <span className="font-semibold text-white">Pelacakan Transfer</span> — catat tanggal, nominal, bank tujuan, tambahan &amp; potongan.
+                <div className="w-7 h-7 rounded-lg bg-[#FFEDD5] flex items-center justify-center shrink-0">
+                  <BookOpenCheck className="w-4 h-4 text-[#C2410C]" />
+                </div>
+                <p className="text-sm text-[#334155]">
+                  <span className="font-semibold text-[#0F172A]">Pelacakan Transfer</span> — catat tanggal, nominal, bank tujuan, tambahan &amp; potongan.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-white/15">
-            <p className="text-xs text-slate-300">Struktur 3 Dapur Standar</p>
+          <div className="mt-8 pt-6 border-t border-[#CBD5E1]/70">
+            <p className="text-xs font-medium text-[#475569]">Struktur 3 Dapur Standar</p>
             <div className="mt-3 space-y-2 text-xs">
-              <div className="px-3 py-2 rounded-lg bg-[#0D9488]/20 flex items-center justify-between">
-                <span className="font-bold text-[#5EEAD4]">PAGU</span>
-                <span className="text-slate-200">6 penerima · Mega Lestari 25%</span>
+              <div className="px-3 py-2 rounded-lg bg-white/85 border border-[#99F6E4] flex items-center justify-between">
+                <span className="font-bold text-[#0F766E]">PAGU</span>
+                <span className="text-[#334155]">6 penerima · Mega Lestari 25%</span>
               </div>
-              <div className="px-3 py-2 rounded-lg bg-[#2563EB]/25 flex items-center justify-between">
-                <span className="font-bold text-[#93C5FD]">NGASEM</span>
-                <span className="text-slate-200">7 penerima · Lurah 20% · Saving 5%</span>
+              <div className="px-3 py-2 rounded-lg bg-white/85 border border-[#BFDBFE] flex items-center justify-between">
+                <span className="font-bold text-[#1D4ED8]">NGASEM</span>
+                <span className="text-[#334155]">7 penerima · Lurah 20% · Saving 5%</span>
               </div>
-              <div className="px-3 py-2 rounded-lg bg-[#F97316]/20 flex items-center justify-between">
-                <span className="font-bold text-[#FDBA74]">TUGUREJO</span>
-                <span className="text-slate-200">7 penerima · Lurah 20% · Saving 5%</span>
+              <div className="px-3 py-2 rounded-lg bg-white/85 border border-[#FED7AA] flex items-center justify-between">
+                <span className="font-bold text-[#C2410C]">TUGUREJO</span>
+                <span className="text-[#334155]">7 penerima · Lurah 20% · Saving 5%</span>
               </div>
             </div>
           </div>

@@ -204,7 +204,7 @@ export function TransfersView({
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse min-w-[880px]">
               <thead>
-                <tr className="bg-[#0F2744] text-xs font-semibold text-white">
+                <tr className="bg-[#E0F2FE] border-b border-[#BAE6FD] text-xs font-semibold text-[#0C4A6E]">
                   <th className="text-left px-5 py-3 whitespace-nowrap">Tanggal</th>
                   <th className="text-left px-3 py-3 whitespace-nowrap">Penerima</th>
                   <th className="text-left px-3 py-3 whitespace-nowrap">Jenis</th>

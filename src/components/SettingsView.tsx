@@ -432,7 +432,7 @@ export function SettingsView({
           <button
             onClick={() => setSubTab('split')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'split' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+              subTab === 'split' ? 'bg-[#0D9488] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Atur per Dapur
@@ -440,7 +440,7 @@ export function SettingsView({
           <button
             onClick={() => setSubTab('matrix')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'matrix' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+              subTab === 'matrix' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Matriks 3 Dapur
@@ -448,7 +448,7 @@ export function SettingsView({
           <button
             onClick={() => setSubTab('recipients')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'recipients' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+              subTab === 'recipients' ? 'bg-[#F97316] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Daftar Penerima &amp; Rekening ({recipients.length})
@@ -787,7 +787,7 @@ export function SettingsView({
                       </th>
                     );
                   })}
-                  <th className="text-right px-5 py-3 w-[180px] bg-[#0F2744] text-white border-l border-[#CBD5E1]">
+                  <th className="text-right px-5 py-3 w-[180px] bg-[#E0F2FE] text-[#0369A1] border-l border-[#CBD5E1]">
                     Estimasi Total (Rp)
                   </th>
                 </tr>
@@ -838,8 +838,8 @@ export function SettingsView({
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-[#0F2744] text-xs font-semibold text-white">
-                  <td className="px-5 py-3">TOTAL PERSENTASE</td>
+                <tr className="bg-[#E0F2FE] border-t-2 border-[#7DD3FC] text-xs font-semibold text-[#0F172A]">
+                  <td className="px-5 py-3 text-[#0C4A6E]">TOTAL PERSENTASE</td>
                   {kitchens.map((k) => {
                     const colTotal = Math.round(
                       recipients.reduce((acc, r) => acc + parsePct(matrixDrafts[`${k.id}::${r.id}`] ?? ''), 0) * 100,
@@ -848,13 +848,13 @@ export function SettingsView({
                     return (
                       <td
                         key={k.id}
-                        className={`px-4 py-3 text-right num border-l border-white/15 ${ok ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'}`}
+                        className={`px-4 py-3 text-right num border-l border-[#BAE6FD] ${ok ? 'text-[#047857]' : 'text-[#BE123C]'}`}
                       >
                         {formatPercent(colTotal)} {ok ? '' : '(!)'}
                       </td>
                     );
                   })}
-                  <td className="px-5 py-3 text-right num text-[#5EEAD4] border-l border-white/20">
+                  <td className="px-5 py-3 text-right num font-bold text-[#0369A1] border-l border-[#7DD3FC]">
                     {formatRp(
                       kitchens.reduce((acc, k) => acc + (revenueByKitchen[k.id]?.amountTotal ?? 0), 0),
                       false,

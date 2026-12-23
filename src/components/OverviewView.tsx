@@ -295,7 +295,7 @@ export function OverviewView({
                 <button
                   onClick={() => setMetricMode('amount')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    metricMode === 'amount' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
+                    metricMode === 'amount' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   Rupiah
@@ -303,7 +303,7 @@ export function OverviewView({
                 <button
                   onClick={() => setMetricMode('pm')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    metricMode === 'pm' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
+                    metricMode === 'pm' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   PM
@@ -576,9 +576,9 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="mt-4 px-3.5 py-3 rounded-lg bg-[#0F2744] text-white flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-200">Total Gabungan</span>
-            <span className="num text-sm font-semibold text-[#5EEAD4]">{formatRp(totalRevenue)}</span>
+          <div className="mt-4 px-3.5 py-3 rounded-lg bg-gradient-to-r from-[#CCFBF1] to-[#DBEAFE] border border-[#99F6E4] flex items-center justify-between text-xs">
+            <span className="font-semibold text-[#0F172A]">Total Gabungan</span>
+            <span className="num text-sm font-bold text-[#0F766E]">{formatRp(totalRevenue)}</span>
           </div>
         </div>
       </div>
@@ -632,7 +632,7 @@ export function OverviewView({
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="num text-2xl font-semibold text-[#0F2744]">{paidPct}%</span>
+                  <span className="num text-2xl font-bold text-[#0F766E]">{paidPct}%</span>
                   <span className="text-[11px] font-medium text-[#059669]">Tersalurkan</span>
                 </div>
               </div>
@@ -874,8 +874,8 @@ export function OverviewView({
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-[#0F2744] text-sm font-semibold text-white">
-                <td className="px-5 py-3.5">SUB TOTAL</td>
+              <tr className="bg-[#E0F2FE] border-t-2 border-[#7DD3FC] text-sm font-semibold text-[#0F172A]">
+                <td className="px-5 py-3.5 text-[#0C4A6E]">SUB TOTAL</td>
                 {kitchens.map((k) => (
                   <td key={k.id} className="px-3 py-3.5 text-right num whitespace-nowrap">
                     {formatRp(revenueByKitchen[k.id]?.amountTotal ?? 0, false)}
@@ -888,9 +888,9 @@ export function OverviewView({
                     return `${netAdj > 0 ? '+' : ''}${formatRp(netAdj, false)}`;
                   })()}
                 </td>
-                <td className="px-3 py-3.5 text-right num whitespace-nowrap">{formatRp(totalNetEntitlement, false)}</td>
-                <td className="px-3 py-3.5 text-right num text-[#6EE7B7] whitespace-nowrap">{formatRp(totalTransferred, false)}</td>
-                <td className="px-3 py-3.5 text-right num text-[#FCD34D] whitespace-nowrap">{formatRp(totalRemaining, false)}</td>
+                <td className="px-3 py-3.5 text-right num whitespace-nowrap text-[#0369A1]">{formatRp(totalNetEntitlement, false)}</td>
+                <td className="px-3 py-3.5 text-right num text-[#047857] whitespace-nowrap">{formatRp(totalTransferred, false)}</td>
+                <td className="px-3 py-3.5 text-right num text-[#B45309] whitespace-nowrap">{formatRp(totalRemaining, false)}</td>
                 <td colSpan={2} />
               </tr>
             </tfoot>

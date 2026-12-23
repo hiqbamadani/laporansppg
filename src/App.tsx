@@ -26,11 +26,41 @@ import { TransfersView } from './components/TransfersView';
 import { SettingsView } from './components/SettingsView';
 import { TransferModal } from './components/TransferModal';
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
-  { id: 'daily', label: 'Pendapatan Harian', icon: Table2 },
-  { id: 'transfers', label: 'Jadwal & Transfer', icon: ArrowLeftRight },
-  { id: 'settings', label: 'Penerima & Persentase', icon: SlidersHorizontal },
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: typeof LayoutDashboard;
+  activeClass: string;
+  iconColor: string;
+}[] = [
+  {
+    id: 'overview',
+    label: 'Ringkasan',
+    icon: LayoutDashboard,
+    activeClass: 'bg-[#DBEAFE] text-[#1D4ED8] border border-[#93C5FD] shadow-xs',
+    iconColor: 'text-[#2563EB]',
+  },
+  {
+    id: 'daily',
+    label: 'Pendapatan Harian',
+    icon: Table2,
+    activeClass: 'bg-[#CCFBF1] text-[#0F766E] border border-[#5EEAD4] shadow-xs',
+    iconColor: 'text-[#0D9488]',
+  },
+  {
+    id: 'transfers',
+    label: 'Jadwal & Transfer',
+    icon: ArrowLeftRight,
+    activeClass: 'bg-[#D1FAE5] text-[#047857] border border-[#6EE7B7] shadow-xs',
+    iconColor: 'text-[#10B981]',
+  },
+  {
+    id: 'settings',
+    label: 'Penerima & Persentase',
+    icon: SlidersHorizontal,
+    activeClass: 'bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74] shadow-xs',
+    iconColor: 'text-[#F97316]',
+  },
 ];
 
 const PAGE_TITLES: Record<NavTab, string> = {
@@ -114,25 +144,25 @@ function AppShell() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0F2744] text-slate-200 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-gradient-to-b from-[#ECFEFF] via-[#F0F9FF] to-[#F0FDFA] border-r border-[#CBD5E1]/80 text-[#334155] flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div>
-          <div className="h-14 px-5 border-b border-white/10 flex items-center justify-between">
-            <span className="text-base font-bold tracking-tight text-white whitespace-nowrap">
-              Laporan <span className="text-[#5EEAD4]">SPPG</span>
+          <div className="h-14 px-5 border-b border-[#CBE3F6] bg-white/70 flex items-center justify-between">
+            <span className="text-base font-bold tracking-tight text-[#0F172A] whitespace-nowrap">
+              Laporan <span className="text-[#0D9488]">SPPG</span>
             </span>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1.5 text-slate-300 hover:text-white"
+              className="lg:hidden p-1.5 text-[#475569] hover:text-[#0F172A]"
               aria-label="Tutup menu"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -143,13 +173,13 @@ function AppShell() {
                     setActiveTab(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#0D9488] text-white shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                      ? item.activeClass
+                      : 'text-[#334155] border border-transparent hover:bg-white/80 hover:text-[#0F172A]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? '' : item.iconColor}`} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -157,16 +187,16 @@ function AppShell() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-white/10">
+        <div className="p-4 border-t border-[#CBE3F6] bg-white/60">
           <div className="mb-3">
-            <p className="text-xs font-medium text-white truncate">
+            <p className="text-xs font-semibold text-[#0F172A] truncate">
               {user.displayName || 'Pengelola SPPG'}
             </p>
-            <p className="text-[11px] text-[#99F6E4]/80 truncate">{formatAccountLabel(user.email)}</p>
+            <p className="text-[11px] text-[#0F766E] truncate">{formatAccountLabel(user.email)}</p>
           </div>
           <button
             onClick={() => void signOut(auth)}
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 border border-white/15 rounded-lg transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#334155] hover:text-[#BE123C] bg-white hover:bg-[#FFF1F2] border border-[#CBD5E1] hover:border-[#FECDD3] rounded-lg transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Keluar
@@ -252,7 +282,7 @@ function AppShell() {
                 <div className="mt-6 flex items-center gap-3">
                   <button
                     onClick={data.retryLoad}
-                    className="px-4 py-2 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] rounded-lg cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg cursor-pointer"
                   >
                     Coba Lagi
                   </button>

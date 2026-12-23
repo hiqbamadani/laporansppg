@@ -157,7 +157,7 @@ export function DailyLedgerView({
           <button
             onClick={() => setSelectedView('all')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              selectedView === 'all' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+              selectedView === 'all' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Semua Dapur (Input PM)
@@ -268,7 +268,7 @@ export function DailyLedgerView({
                       </th>
                     );
                   })}
-                  <th className="text-right px-4 py-2.5 font-semibold bg-[#0F2744] text-white border-l border-[#CBD5E1]">Total Harian</th>
+                  <th className="text-right px-4 py-2.5 font-bold bg-[#E0F2FE] text-[#0369A1] border-l border-[#CBD5E1]">Total Harian</th>
                 </tr>
                 <tr className="border-b border-[#CBD5E1] text-[11px] font-medium text-[#475569]">
                   <th className="sticky left-0 bg-[#F1F5FA] z-10" />
@@ -383,15 +383,15 @@ export function DailyLedgerView({
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-[#0F2744] font-semibold text-white">
-                  <td className="px-4 py-3 sticky left-0 bg-[#0F2744] z-10" colSpan={2}>
+                <tr className="bg-[#E0F2FE] border-t-2 border-[#7DD3FC] font-semibold text-[#0F172A]">
+                  <td className="px-4 py-3 sticky left-0 bg-[#E0F2FE] text-[#0C4A6E] z-10" colSpan={2}>
                     SUB TOTAL
                   </td>
                   {kitchens.flatMap((k) => {
                     const sumPm = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${k.id}`)?.pmCount ?? 0), 0);
                     const sumAmt = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${k.id}`)?.totalAmount ?? 0), 0);
                     return [
-                      <td key={`${k.id}-tot-pm`} className="px-3 py-3 text-right num border-l border-white/15">
+                      <td key={`${k.id}-tot-pm`} className="px-3 py-3 text-right num border-l border-[#BAE6FD]">
                         {formatNumber(sumPm)}
                       </td>,
                       <td key={`${k.id}-tot-amt`} className="px-3 py-3 text-right num whitespace-nowrap">
@@ -399,7 +399,7 @@ export function DailyLedgerView({
                       </td>,
                     ];
                   })}
-                  <td className="px-4 py-3 text-right num text-[#5EEAD4] border-l border-white/20 whitespace-nowrap">
+                  <td className="px-4 py-3 text-right num font-bold text-[#0369A1] border-l border-[#7DD3FC] whitespace-nowrap">
                     {formatRp(
                       days.reduce(
                         (acc, d) =>
@@ -445,7 +445,7 @@ export function DailyLedgerView({
                         </div>
                       </th>
                     ))}
-                    <th className="text-right px-4 py-2.5 font-semibold bg-[#0F2744] text-white border-l border-[#CBD5E1]">
+                    <th className="text-right px-4 py-2.5 font-bold bg-[#E0F2FE] text-[#0369A1] border-l border-[#CBD5E1]">
                       Jumlah (Rp)
                     </th>
                   </tr>
@@ -519,17 +519,17 @@ export function DailyLedgerView({
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-[#0F2744] font-semibold text-white">
-                    <td className="px-4 py-3 sticky left-0 bg-[#0F2744] z-10" colSpan={2}>
+                  <tr className="bg-[#E0F2FE] border-t-2 border-[#7DD3FC] font-semibold text-[#0F172A]">
+                    <td className="px-4 py-3 sticky left-0 bg-[#E0F2FE] text-[#0C4A6E] z-10" colSpan={2}>
                       SUB TOTAL
                     </td>
-                    <td className="px-3 py-3 text-right num border-l border-white/15">{formatNumber(totalPm)}</td>
+                    <td className="px-3 py-3 text-right num border-l border-[#BAE6FD]">{formatNumber(totalPm)}</td>
                     {activeKitchenAllocs.map((a) => (
-                      <td key={a.id} className="px-3 py-3 text-right num border-l border-white/15 whitespace-nowrap">
+                      <td key={a.id} className="px-3 py-3 text-right num border-l border-[#BAE6FD] whitespace-nowrap">
                         {formatRp(Math.round((totalAmt * a.percentage) / 100), false)}
                       </td>
                     ))}
-                    <td className="px-4 py-3 text-right num text-[#5EEAD4] border-l border-white/20 whitespace-nowrap">
+                    <td className="px-4 py-3 text-right num font-bold text-[#0369A1] border-l border-[#7DD3FC] whitespace-nowrap">
                       {formatRp(totalAmt, false)}
                     </td>
                   </tr>
