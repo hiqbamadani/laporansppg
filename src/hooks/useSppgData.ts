@@ -38,6 +38,24 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
   const [transfers, setTransfers] = useState<TransferLog[]>([]);
   const [loadingMonth, setLoadingMonth] = useState(true);
   const [hasLoadedBase, setHasLoadedBase] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const captureError = useCallback((error: unknown, op: OperationType, path: string) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Firestore ${op} error at ${path}:`, message);
+    setLoadError(`${message} (${op} ${path})`);
+    setProfileLoaded(true);
+    setHasLoadedBase(true);
+    setLoadingMonth(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setProfileLoaded(false);
+    setHasLoadedBase(false);
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   // 1. Load user profile sentinel
   useEffect(() => {
@@ -50,6 +68,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       setDailyEntries([]);
       setTransfers([]);
       setHasLoadedBase(false);
+      setLoadError(null);
       return;
     }
 
@@ -61,14 +80,15 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         setProfile(snap.exists() ? (snap.data() as UserProfile) : null);
         setProfileLoaded(true);
       } catch (error) {
-        handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+        if (!active) return;
+        captureError(error, OperationType.GET, `users/${uid}`);
       }
     };
     void loadProfile();
     return () => {
       active = false;
     };
-  }, [uid]);
+  }, [uid, retryNonce, captureError]);
 
   // 2. Real-time listeners for base catalogs (kitchens & recipients)
   useEffect(() => {
@@ -89,7 +109,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         gotK = true;
         if (gotK && gotR) setHasLoadedBase(true);
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, kitchensPath),
+      (error) => captureError(error, OperationType.LIST, kitchensPath),
     );
 
     const unsubR = onSnapshot(
@@ -102,14 +122,14 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         gotR = true;
         if (gotK && gotR) setHasLoadedBase(true);
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, recipientsPath),
+      (error) => captureError(error, OperationType.LIST, recipientsPath),
     );
 
     return () => {
       unsubK();
       unsubR();
     };
-  }, [uid]);
+  }, [uid, retryNonce, captureError]);
 
   // 3. Real-time listeners scoped to selected monthKey (allocations, dailyEntries, transfers)
   useEffect(() => {
@@ -134,7 +154,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         gotA = true;
         markDone();
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, allocPath),
+      (error) => captureError(error, OperationType.LIST, allocPath),
     );
 
     const dailyPath = `users/${uid}/dailyEntries`;
@@ -146,7 +166,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         gotD = true;
         markDone();
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, dailyPath),
+      (error) => captureError(error, OperationType.LIST, dailyPath),
     );
 
     const txPath = `users/${uid}/transfers`;
@@ -160,7 +180,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         gotT = true;
         markDone();
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, txPath),
+      (error) => captureError(error, OperationType.LIST, txPath),
     );
 
     return () => {
@@ -168,7 +188,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       unsubD();
       unsubT();
     };
-  }, [uid, monthKey]);
+  }, [uid, monthKey, retryNonce, captureError]);
 
   const refreshProfile = useCallback(async () => {
     if (!uid) return;
@@ -176,10 +196,11 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       const snap = await getDoc(doc(db, 'users', uid));
       setProfile(snap.exists() ? (snap.data() as UserProfile) : null);
       setProfileLoaded(true);
+      setLoadError(null);
     } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+      captureError(error, OperationType.GET, `users/${uid}`);
     }
-  }, [uid]);
+  }, [uid, captureError]);
 
   // ---- Mutations ----
   const saveDailyEntry = useCallback(
@@ -556,6 +577,8 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
     profileLoaded,
     hasLoadedBase,
     loadingMonth,
+    loadError,
+    retryLoad,
     kitchens,
     recipients,
     allocations,

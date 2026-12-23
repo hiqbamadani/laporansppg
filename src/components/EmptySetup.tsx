@@ -21,7 +21,14 @@ export function EmptySetup({ uid, displayName, currentMonthKey, onComplete }: Em
       await initializeWorkspace(uid, displayName, currentMonthKey, withSample);
       onComplete(withSample ? '2026-11' : currentMonthKey);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyiapkan ruang kerja.');
+      let msg = err instanceof Error ? err.message : 'Gagal menyiapkan ruang kerja.';
+      try {
+        const parsed = JSON.parse(msg) as { error?: string; path?: string };
+        if (parsed.error) msg = `${parsed.error}${parsed.path ? ` (${parsed.path})` : ''}`;
+      } catch {
+        // leave msg as-is
+      }
+      setError(msg);
     } finally {
       setBusy(null);
     }

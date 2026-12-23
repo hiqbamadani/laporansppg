@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 export const DEFAULT_KITCHENS = [
@@ -75,6 +75,27 @@ const NOV_2026_PM: Record<string, Record<string, number>> = {
   '2026-11-30': { pagu: 2558, ngasem: 2079, tugurejo: 2749 },
 };
 
+type BatchOp = {
+  ref: ReturnType<typeof doc>;
+  data: Record<string, unknown>;
+  mode?: 'set' | 'update';
+};
+
+async function commitInChunks(ops: BatchOp[], chunkSize = 20): Promise<void> {
+  for (let i = 0; i < ops.length; i += chunkSize) {
+    const batch = writeBatch(db);
+    const slice = ops.slice(i, i + chunkSize);
+    for (const op of slice) {
+      if (op.mode === 'update') {
+        batch.update(op.ref, op.data);
+      } else {
+        batch.set(op.ref, op.data);
+      }
+    }
+    await batch.commit();
+  }
+}
+
 export async function initializeWorkspace(
   uid: string,
   displayName: string,
@@ -83,88 +104,129 @@ export async function initializeWorkspace(
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
-    const batch = writeBatch(db);
     const now = serverTimestamp();
+    const profileRef = doc(db, 'users', uid);
+    const profileSnap = await getDoc(profileRef);
 
-    batch.set(doc(db, 'users', uid), {
-      ownerId: uid,
-      displayName: (displayName || 'Pengelola SPPG').slice(0, 100),
-      defaultRatePerPm: 2000,
-      initialized: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    // 1. Base catalog: profile + 3 kitchens + 8 recipients
+    const baseOps: BatchOp[] = [
+      profileSnap.exists()
+        ? {
+            ref: profileRef,
+            mode: 'update',
+            data: {
+              displayName: (displayName || 'Pengelola SPPG').slice(0, 100),
+              initialized: true,
+              updatedAt: now,
+            },
+          }
+        : {
+            ref: profileRef,
+            mode: 'set',
+            data: {
+              ownerId: uid,
+              displayName: (displayName || 'Pengelola SPPG').slice(0, 100),
+              defaultRatePerPm: 2000,
+              initialized: true,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+    ];
 
     for (const k of DEFAULT_KITCHENS) {
-      batch.set(doc(db, 'users', uid, 'kitchens', k.id), {
-        ownerId: uid,
-        name: k.name,
-        colorHex: k.colorHex,
-        ratePerPm: k.ratePerPm,
-        sortOrder: k.sortOrder,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
+      baseOps.push({
+        ref: doc(db, 'users', uid, 'kitchens', k.id),
+        data: {
+          ownerId: uid,
+          name: k.name,
+          colorHex: k.colorHex,
+          ratePerPm: k.ratePerPm,
+          sortOrder: k.sortOrder,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        },
       });
     }
 
     const recipientNameById: Record<string, string> = {};
     for (const r of DEFAULT_RECIPIENTS) {
       recipientNameById[r.id] = r.name;
-      batch.set(doc(db, 'users', uid, 'recipients', r.id), {
-        ownerId: uid,
-        name: r.name,
-        roleLabel: r.roleLabel,
-        bankName: '',
-        accountNumber: '',
-        accountHolder: '',
-        notes: '',
-        sortOrder: r.sortOrder,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
+      baseOps.push({
+        ref: doc(db, 'users', uid, 'recipients', r.id),
+        data: {
+          ownerId: uid,
+          name: r.name,
+          roleLabel: r.roleLabel,
+          bankName: '',
+          accountNumber: '',
+          accountHolder: '',
+          notes: '',
+          sortOrder: r.sortOrder,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        },
       });
     }
 
-    const targetMonth = includeNov2026Sample ? '2026-11' : monthKey;
-    for (const [kitchenId, items] of Object.entries(DEFAULT_ALLOCATIONS)) {
-      for (const item of items) {
-        const allocId = `${targetMonth}_${kitchenId}_${item.recipientId}`;
-        batch.set(doc(db, 'users', uid, 'allocations', allocId), {
-          ownerId: uid,
-          monthKey: targetMonth,
-          kitchenId,
-          recipientId: item.recipientId,
-          recipientName: recipientNameById[item.recipientId] ?? item.recipientId,
-          percentage: item.percentage,
-          sortOrder: item.sortOrder,
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
-    }
+    await commitInChunks(baseOps, 20);
 
-    if (includeNov2026Sample) {
-      for (const [date, kitchens] of Object.entries(NOV_2026_PM)) {
-        for (const [kitchenId, pmCount] of Object.entries(kitchens)) {
-          const entryId = `${date}_${kitchenId}`;
-          batch.set(doc(db, 'users', uid, 'dailyEntries', entryId), {
-            ownerId: uid,
-            monthKey: '2026-11',
-            date,
-            kitchenId,
-            pmCount,
-            ratePerPm: 2000,
-            totalAmount: pmCount * 2000,
-            note: '',
-            createdAt: now,
-            updatedAt: now,
+    // 2. Allocations (seed both 2026-11 and current monthKey when sample is chosen so both months are ready)
+    const monthsToSeed = includeNov2026Sample
+      ? Array.from(new Set(['2026-11', monthKey]))
+      : [monthKey];
+
+    const allocOps: { ref: ReturnType<typeof doc>; data: Record<string, unknown> }[] = [];
+    for (const targetMonth of monthsToSeed) {
+      for (const [kitchenId, items] of Object.entries(DEFAULT_ALLOCATIONS)) {
+        for (const item of items) {
+          const allocId = `${targetMonth}_${kitchenId}_${item.recipientId}`;
+          allocOps.push({
+            ref: doc(db, 'users', uid, 'allocations', allocId),
+            data: {
+              ownerId: uid,
+              monthKey: targetMonth,
+              kitchenId,
+              recipientId: item.recipientId,
+              recipientName: recipientNameById[item.recipientId] ?? item.recipientId,
+              percentage: item.percentage,
+              sortOrder: item.sortOrder,
+              createdAt: now,
+              updatedAt: now,
+            },
           });
         }
       }
     }
+    await commitInChunks(allocOps, 20);
 
-    await batch.commit();
+    // 3. Daily entries for November 2026 sample
+    if (includeNov2026Sample) {
+      const dailyOps: { ref: ReturnType<typeof doc>; data: Record<string, unknown> }[] = [];
+      for (const [date, kitchens] of Object.entries(NOV_2026_PM)) {
+        for (const [kitchenId, pmCount] of Object.entries(kitchens)) {
+          const entryId = `${date}_${kitchenId}`;
+          dailyOps.push({
+            ref: doc(db, 'users', uid, 'dailyEntries', entryId),
+            data: {
+              ownerId: uid,
+              monthKey: '2026-11',
+              date,
+              kitchenId,
+              pmCount,
+              ratePerPm: 2000,
+              totalAmount: pmCount * 2000,
+              note: '',
+              createdAt: now,
+              updatedAt: now,
+            },
+          });
+        }
+      }
+      await commitInChunks(dailyOps, 20);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -183,23 +245,25 @@ export async function createDefaultAllocationsForMonth(
 ): Promise<void> {
   const path = `users/${uid}/allocations`;
   try {
-    const batch = writeBatch(db);
     const now = serverTimestamp();
-    for (const item of sourceAllocations) {
+    const ops = sourceAllocations.map((item) => {
       const allocId = `${monthKey}_${item.kitchenId}_${item.recipientId}`;
-      batch.set(doc(db, 'users', uid, 'allocations', allocId), {
-        ownerId: uid,
-        monthKey,
-        kitchenId: item.kitchenId,
-        recipientId: item.recipientId,
-        recipientName: item.recipientName.slice(0, 80),
-        percentage: item.percentage,
-        sortOrder: item.sortOrder,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-    await batch.commit();
+      return {
+        ref: doc(db, 'users', uid, 'allocations', allocId),
+        data: {
+          ownerId: uid,
+          monthKey,
+          kitchenId: item.kitchenId,
+          recipientId: item.recipientId,
+          recipientName: item.recipientName.slice(0, 80),
+          percentage: item.percentage,
+          sortOrder: item.sortOrder,
+          createdAt: now,
+          updatedAt: now,
+        },
+      };
+    });
+    await commitInChunks(ops, 20);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

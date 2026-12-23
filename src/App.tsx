@@ -96,7 +96,11 @@ function AppShell() {
   }
 
   const isLoadingInitial = !data.profileLoaded || !data.hasLoadedBase;
-  const needsSetup = data.profileLoaded && data.hasLoadedBase && !data.profile?.initialized && data.kitchens.length === 0;
+  const needsSetup =
+    !data.loadError &&
+    data.profileLoaded &&
+    data.hasLoadedBase &&
+    (data.kitchens.length === 0 || data.recipients.length === 0);
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex">
@@ -234,6 +238,32 @@ function AppShell() {
                 ))}
               </div>
               <div className="h-72 bg-white border border-[#E2E6EC] rounded-xl animate-pulse" />
+            </div>
+          ) : data.loadError ? (
+            <div className="max-w-lg mx-auto py-12 px-4">
+              <div className="bg-white border border-[#FECACA] rounded-2xl p-8">
+                <h2 className="text-lg font-semibold text-[#0F172A]">Gagal Memuat Data</h2>
+                <p className="mt-2 text-sm text-[#475569] leading-relaxed">
+                  Koneksi atau izin akses ke database mengalami kendala. Pastikan Anda masuk dengan akun Google yang terverifikasi, lalu coba lagi.
+                </p>
+                <div className="mt-4 p-3 rounded-lg bg-[#FEF2F2] text-xs font-mono text-[#991B1B] break-all">
+                  {data.loadError}
+                </div>
+                <div className="mt-6 flex items-center gap-3">
+                  <button
+                    onClick={data.retryLoad}
+                    className="px-4 py-2 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] rounded-lg cursor-pointer"
+                  >
+                    Coba Lagi
+                  </button>
+                  <button
+                    onClick={() => void signOut(auth)}
+                    className="px-4 py-2 text-xs font-medium text-[#334155] border border-[#CBD5E1] hover:bg-[#F8FAFB] rounded-lg cursor-pointer"
+                  >
+                    Keluar &amp; Masuk Ulang
+                  </button>
+                </div>
+              </div>
             </div>
           ) : needsSetup ? (
             <EmptySetup

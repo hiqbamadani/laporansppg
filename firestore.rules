@@ -194,9 +194,7 @@ service cloud.firestore {
           && incoming().keys().hasAll(['ownerId', 'monthKey', 'kitchenId', 'recipientId', 'recipientName', 'percentage', 'sortOrder', 'createdAt', 'updatedAt'])
           && incoming().keys().hasOnly(['ownerId', 'monthKey', 'kitchenId', 'recipientId', 'recipientName', 'percentage', 'sortOrder', 'createdAt', 'updatedAt'])
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && existsAfter(/databases/$(database)/documents/users/$(userId)/kitchens/$(incoming().kitchenId))
-          && existsAfter(/databases/$(database)/documents/users/$(userId)/recipients/$(incoming().recipientId));
+          && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId) && isValidId(allocationId)
           && isOwnerPath(userId)
@@ -223,8 +221,7 @@ service cloud.firestore {
           && incoming().keys().hasAll(['ownerId', 'monthKey', 'date', 'kitchenId', 'pmCount', 'ratePerPm', 'totalAmount', 'note', 'createdAt', 'updatedAt'])
           && incoming().keys().hasOnly(['ownerId', 'monthKey', 'date', 'kitchenId', 'pmCount', 'ratePerPm', 'totalAmount', 'note', 'createdAt', 'updatedAt'])
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && existsAfter(/databases/$(database)/documents/users/$(userId)/kitchens/$(incoming().kitchenId));
+          && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId) && isValidId(entryId)
           && isOwnerPath(userId)
@@ -251,8 +248,7 @@ service cloud.firestore {
           && incoming().keys().hasAll(['ownerId', 'monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'createdAt', 'updatedAt'])
           && incoming().keys().hasOnly(['ownerId', 'monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'createdAt', 'updatedAt'])
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && existsAfter(/databases/$(database)/documents/users/$(userId)/recipients/$(incoming().recipientId));
+          && incoming().updatedAt == request.time;
 
         allow update: if isValidId(userId) && isValidId(transferId)
           && isOwnerPath(userId)

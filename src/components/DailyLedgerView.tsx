@@ -321,16 +321,16 @@ export function DailyLedgerView({
                                     value: pm > 0 ? String(pm) : '',
                                   })
                                 }
-                                className={`w-full h-7 px-2 text-right num rounded hover:bg-[#ECF5F2] transition-colors cursor-text ${
+                                className={`w-full h-7 px-2 text-right num rounded hover:bg-[#ECF5F2] hover:border hover:border-[#9CC8B8] transition-colors cursor-text ${
                                   isSaving
                                     ? 'opacity-50 text-[#0F5C46]'
                                     : pm > 0
                                       ? 'font-semibold text-[#0F172A]'
-                                      : 'text-[#CBD5E1]'
+                                      : 'text-[#94A3B8] border border-dashed border-[#E2E6EC]'
                                 }`}
                                 title="Klik untuk ubah jumlah PM"
                               >
-                                {pm > 0 ? formatNumber(pm) : '—'}
+                                {pm > 0 ? formatNumber(pm) : 'Isi'}
                               </button>
                             )}
                           </td>,
