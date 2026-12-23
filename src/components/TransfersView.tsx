@@ -13,10 +13,10 @@ interface TransfersViewProps {
   onDelete: (transferId: string) => Promise<void>;
 }
 
-const TYPE_META: Record<TransferEntryType, { label: string; colorClass: string; prefix: string }> = {
-  transfer: { label: 'Transfer Keluar', colorClass: 'text-[#0F5C46]', prefix: '' },
-  adjustment_add: { label: 'Tambahan (+)', colorClass: 'text-[#15803D]', prefix: '+' },
-  adjustment_sub: { label: 'Pengurangan (-)', colorClass: 'text-[#B91C1C]', prefix: '-' },
+const TYPE_META: Record<TransferEntryType, { label: string; colorClass: string; bgClass: string; prefix: string }> = {
+  transfer: { label: 'Transfer Keluar', colorClass: 'text-[#047857]', bgClass: 'bg-[#ECFDF5]', prefix: '' },
+  adjustment_add: { label: 'Tambahan (+)', colorClass: 'text-[#1D4ED8]', bgClass: 'bg-[#EFF6FF]', prefix: '+' },
+  adjustment_sub: { label: 'Pengurangan (-)', colorClass: 'text-[#BE123C]', bgClass: 'bg-[#FFF1F2]', prefix: '-' },
 };
 
 export function TransfersView({
@@ -94,17 +94,17 @@ export function TransfersView({
     <div className="space-y-5">
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E2E6EC] rounded-xl p-4">
-          <p className="text-xs text-[#64748B]">Total Transfer Keluar</p>
-          <p className="mt-1 num text-xl font-semibold text-[#0F5C46]">{formatRp(stats.totalTransfer)}</p>
+        <div className="bg-gradient-to-br from-[#ECFDF5] to-white border border-[#A7F3D0] rounded-xl p-4">
+          <p className="text-xs font-semibold text-[#047857]">Total Transfer Keluar</p>
+          <p className="mt-1 num text-xl font-semibold text-[#065F46]">{formatRp(stats.totalTransfer)}</p>
         </div>
-        <div className="bg-white border border-[#E2E6EC] rounded-xl p-4">
-          <p className="text-xs text-[#64748B]">Total Tambahan Hak (+)</p>
-          <p className="mt-1 num text-xl font-semibold text-[#15803D]">{formatRp(stats.totalAdd)}</p>
+        <div className="bg-gradient-to-br from-[#EFF6FF] to-white border border-[#BFDBFE] rounded-xl p-4">
+          <p className="text-xs font-semibold text-[#1D4ED8]">Total Tambahan Hak (+)</p>
+          <p className="mt-1 num text-xl font-semibold text-[#1E3A8A]">{formatRp(stats.totalAdd)}</p>
         </div>
-        <div className="bg-white border border-[#E2E6EC] rounded-xl p-4">
-          <p className="text-xs text-[#64748B]">Total Pengurangan (-)</p>
-          <p className="mt-1 num text-xl font-semibold text-[#B91C1C]">{formatRp(stats.totalSub)}</p>
+        <div className="bg-gradient-to-br from-[#FFF1F2] to-white border border-[#FECDD3] rounded-xl p-4">
+          <p className="text-xs font-semibold text-[#BE123C]">Total Pengurangan (-)</p>
+          <p className="mt-1 num text-xl font-semibold text-[#9F1239]">{formatRp(stats.totalSub)}</p>
         </div>
       </div>
 
@@ -118,14 +118,14 @@ export function TransfersView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari penerima, bank, rekening..."
-              className="w-full h-9 pl-9 pr-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+              className="w-full h-9 pl-9 pr-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
             />
           </div>
 
           <select
             value={recipientFilter}
             onChange={(e) => setRecipientFilter(e.target.value)}
-            className="h-9 px-3 text-xs font-medium bg-white border border-[#CBD5E1] rounded-lg text-[#334155] focus:border-[#0F5C46] focus:outline-none"
+            className="h-9 px-3 text-xs font-medium bg-white border border-[#CBD5E1] rounded-lg text-[#334155] focus:border-[#0D9488] focus:outline-none"
           >
             <option value="all">Semua Penerima</option>
             {recipients.map((r) => (
@@ -165,7 +165,7 @@ export function TransfersView({
           </button>
           <button
             onClick={() => onAdd('transfer')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Catat Transfer
@@ -188,13 +188,13 @@ export function TransfersView({
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 onClick={() => onAdd('transfer')}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg transition-colors cursor-pointer"
               >
                 Catat Transfer Pertama
               </button>
               <button
                 onClick={() => onAdd('adjustment_add')}
-                className="px-4 py-2 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFB] rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer"
               >
                 Tambah Penyesuaian (+ / -)
               </button>
@@ -204,7 +204,7 @@ export function TransfersView({
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse min-w-[880px]">
               <thead>
-                <tr className="bg-[#F8FAFB] border-b border-[#E2E6EC] text-xs font-medium text-[#475569]">
+                <tr className="bg-[#0F2744] text-xs font-semibold text-white">
                   <th className="text-left px-5 py-3 whitespace-nowrap">Tanggal</th>
                   <th className="text-left px-3 py-3 whitespace-nowrap">Penerima</th>
                   <th className="text-left px-3 py-3 whitespace-nowrap">Jenis</th>
@@ -231,7 +231,7 @@ export function TransfersView({
                         {tx.recipientName}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
-                        <span className={`text-xs font-medium ${meta.colorClass}`}>{meta.label}</span>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded ${meta.bgClass} ${meta.colorClass}`}>{meta.label}</span>
                       </td>
                       <td className="px-3 py-3 text-xs text-[#475569] whitespace-nowrap">
                         {kitchenNameMap[tx.kitchenScope] ?? tx.kitchenScope}

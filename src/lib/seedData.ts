@@ -2,9 +2,9 @@ import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 export const DEFAULT_KITCHENS = [
-  { id: 'pagu', name: 'PAGU', colorHex: '#0F5C46', ratePerPm: 2000, sortOrder: 0 },
-  { id: 'ngasem', name: 'NGASEM', colorHex: '#1D4E89', ratePerPm: 2000, sortOrder: 1 },
-  { id: 'tugurejo', name: 'TUGUREJO', colorHex: '#9A5B13', ratePerPm: 2000, sortOrder: 2 },
+  { id: 'pagu', name: 'PAGU', colorHex: '#0D9488', ratePerPm: 2000, sortOrder: 0 },
+  { id: 'ngasem', name: 'NGASEM', colorHex: '#2563EB', ratePerPm: 2000, sortOrder: 1 },
+  { id: 'tugurejo', name: 'TUGUREJO', colorHex: '#F97316', ratePerPm: 2000, sortOrder: 2 },
 ] as const;
 
 export const DEFAULT_RECIPIENTS = [

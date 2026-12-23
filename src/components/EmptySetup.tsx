@@ -37,7 +37,7 @@ export function EmptySetup({ uid, displayName, currentMonthKey, onComplete }: Em
   return (
     <div className="max-w-3xl mx-auto py-12 px-4">
       <div className="bg-white border border-[#E2E6EC] rounded-2xl p-8 sm:p-10">
-        <p className="text-xs font-medium text-[#0F5C46]">Pengaturan Awal</p>
+        <p className="text-xs font-semibold text-[#0D9488]">Pengaturan Awal</p>
         <h2 className="mt-2 text-2xl font-semibold text-[#0F172A] tracking-tight">
           Siapkan pembukuan 3 dapur Anda
         </h2>
@@ -46,9 +46,11 @@ export function EmptySetup({ uid, displayName, currentMonthKey, onComplete }: Em
         </p>
 
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="border border-[#E2E6EC] rounded-xl p-6 flex flex-col justify-between bg-[#F8FAFB]">
+          <div className="border border-[#99F6E4] rounded-xl p-6 flex flex-col justify-between bg-gradient-to-br from-[#F0FDFA] to-white">
             <div>
-              <FileSpreadsheet className="w-5 h-5 text-[#0F5C46]" />
+              <div className="w-10 h-10 rounded-lg bg-[#0D9488]/15 flex items-center justify-center">
+                <FileSpreadsheet className="w-5 h-5 text-[#0F766E]" />
+              </div>
               <h3 className="mt-3 text-base font-semibold text-[#0F172A]">
                 Muat Data Nov 2026
               </h3>
@@ -59,15 +61,17 @@ export function EmptySetup({ uid, displayName, currentMonthKey, onComplete }: Em
             <button
               onClick={() => void handleInit(true)}
               disabled={busy !== null}
-              className="mt-6 w-full py-2.5 px-4 bg-[#0F5C46] hover:bg-[#0B4736] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
+              className="mt-6 w-full py-2.5 px-4 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               {busy === 'sample' ? 'Menyimpan...' : 'Gunakan Data Nov 2026'}
             </button>
           </div>
 
-          <div className="border border-[#E2E6EC] rounded-xl p-6 flex flex-col justify-between bg-white">
+          <div className="border border-[#BFDBFE] rounded-xl p-6 flex flex-col justify-between bg-gradient-to-br from-[#EFF6FF] to-white">
             <div>
-              <PlusCircle className="w-5 h-5 text-[#475569]" />
+              <div className="w-10 h-10 rounded-lg bg-[#2563EB]/15 flex items-center justify-center">
+                <PlusCircle className="w-5 h-5 text-[#1D4ED8]" />
+              </div>
               <h3 className="mt-3 text-base font-semibold text-[#0F172A]">
                 Mulai Kosong ({formatMonthLabel(currentMonthKey)})
               </h3>
@@ -78,7 +82,7 @@ export function EmptySetup({ uid, displayName, currentMonthKey, onComplete }: Em
             <button
               onClick={() => void handleInit(false)}
               disabled={busy !== null}
-              className="mt-6 w-full py-2.5 px-4 bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] disabled:opacity-60 text-[#0F172A] text-sm font-medium rounded-lg transition-colors cursor-pointer"
+              className="mt-6 w-full py-2.5 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               {busy === 'blank' ? 'Menyimpan...' : 'Mulai Kosong'}
             </button>

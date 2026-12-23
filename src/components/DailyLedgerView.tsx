@@ -13,6 +13,7 @@ import {
   isWeekend,
   parseNumericInput,
 } from '../lib/format';
+import { getKitchenTheme } from '../lib/theme';
 
 interface DailyLedgerViewProps {
   monthKey: string;
@@ -152,26 +153,31 @@ export function DailyLedgerView({
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EAECEF] rounded-lg">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E8F0] rounded-lg">
           <button
             onClick={() => setSelectedView('all')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              selectedView === 'all' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              selectedView === 'all' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Semua Dapur (Input PM)
           </button>
-          {kitchens.map((k) => (
-            <button
-              key={k.id}
-              onClick={() => setSelectedView(k.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                selectedView === k.id ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              {k.name}
-            </button>
-          ))}
+          {kitchens.map((k, idx) => {
+            const t = getKitchenTheme(k, idx);
+            const isActive = selectedView === k.id;
+            return (
+              <button
+                key={k.id}
+                onClick={() => setSelectedView(k.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive ? 'text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+                }`}
+                style={isActive ? { backgroundColor: t.chart } : undefined}
+              >
+                {k.name}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -180,7 +186,7 @@ export function DailyLedgerView({
               type="checkbox"
               checked={hideWeekends}
               onChange={(e) => setHideWeekends(e.target.checked)}
-              className="rounded border-[#CBD5E1] accent-[#0F5C46]"
+              className="rounded border-[#CBD5E1] accent-[#0D9488]"
             />
             Sembunyikan akhir pekan
           </label>
@@ -188,7 +194,7 @@ export function DailyLedgerView({
           {!hasAnyAllocations && (
             <button
               onClick={() => void handleCopyPrev()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F5C46] bg-white border border-[#C6E0D7] hover:bg-[#ECF5F2] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F766E] bg-[#F0FDFA] border border-[#99F6E4] hover:bg-[#CCFBF1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <Copy className="w-3.5 h-3.5" />
               Salin Skema Bulan Lalu
@@ -197,7 +203,7 @@ export function DailyLedgerView({
 
           <button
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFB] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Ekspor CSV
@@ -206,7 +212,7 @@ export function DailyLedgerView({
       </div>
 
       {copyMsg && (
-        <div className="px-4 py-2.5 rounded-lg bg-[#ECF5F2] border border-[#C6E0D7] text-xs font-medium text-[#0F5C46]">
+        <div className="px-4 py-2.5 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] text-xs font-medium text-[#0F766E]">
           {copyMsg}
         </div>
       )}
@@ -246,24 +252,47 @@ export function DailyLedgerView({
           {!activeKitchen ? (
             <table className="w-full text-xs border-collapse min-w-[760px]">
               <thead>
-                <tr className="bg-[#F8FAFB] border-b border-[#CBD5E1] text-[#334155]">
-                  <th className="text-left px-4 py-2.5 font-semibold sticky left-0 bg-[#F8FAFB] z-10 w-[100px]">Hari</th>
-                  <th className="text-left px-3 py-2.5 font-semibold w-[96px]">Tanggal</th>
-                  {kitchens.map((k) => (
-                    <th key={k.id} className="text-right px-3 py-2.5 font-semibold border-l border-[#E2E6EC]" colSpan={2} style={{ color: k.colorHex }}>
-                      {k.name} <span className="font-normal text-[#64748B]">({formatRp(k.ratePerPm)}/PM)</span>
-                    </th>
-                  ))}
-                  <th className="text-right px-4 py-2.5 font-semibold border-l border-[#CBD5E1]">Total Harian</th>
+                <tr className="border-b border-[#CBD5E1] text-[#334155]">
+                  <th className="text-left px-4 py-2.5 font-semibold sticky left-0 bg-[#E2E8F0] z-10 w-[100px]">Hari</th>
+                  <th className="text-left px-3 py-2.5 font-semibold bg-[#E2E8F0] w-[96px]">Tanggal</th>
+                  {kitchens.map((k, idx) => {
+                    const t = getKitchenTheme(k, idx);
+                    return (
+                      <th
+                        key={k.id}
+                        className="text-right px-3 py-2.5 font-bold border-l border-[#CBD5E1]"
+                        colSpan={2}
+                        style={{ backgroundColor: t.headerBg, color: t.text }}
+                      >
+                        {k.name} <span className="font-normal text-[#334155]">({formatRp(k.ratePerPm)}/PM)</span>
+                      </th>
+                    );
+                  })}
+                  <th className="text-right px-4 py-2.5 font-semibold bg-[#0F2744] text-white border-l border-[#CBD5E1]">Total Harian</th>
                 </tr>
-                <tr className="bg-[#F8FAFB] border-b border-[#E2E6EC] text-[11px] font-medium text-[#64748B]">
-                  <th className="sticky left-0 bg-[#F8FAFB] z-10" />
-                  <th />
-                  {kitchens.flatMap((k) => [
-                    <th key={`${k.id}-pm`} className="text-right px-3 py-1.5 border-l border-[#E2E6EC]">Jumlah PM</th>,
-                    <th key={`${k.id}-amt`} className="text-right px-3 py-1.5">Jumlah (Rp)</th>,
-                  ])}
-                  <th className="text-right px-4 py-1.5 border-l border-[#CBD5E1]">Rp</th>
+                <tr className="border-b border-[#CBD5E1] text-[11px] font-medium text-[#475569]">
+                  <th className="sticky left-0 bg-[#F1F5FA] z-10" />
+                  <th className="bg-[#F1F5FA]" />
+                  {kitchens.flatMap((k, idx) => {
+                    const t = getKitchenTheme(k, idx);
+                    return [
+                      <th
+                        key={`${k.id}-pm`}
+                        className="text-right px-3 py-1.5 border-l border-[#CBD5E1]"
+                        style={{ backgroundColor: t.softBg, color: t.text }}
+                      >
+                        Jumlah PM
+                      </th>,
+                      <th
+                        key={`${k.id}-amt`}
+                        className="text-right px-3 py-1.5"
+                        style={{ backgroundColor: t.softBg, color: t.text }}
+                      >
+                        Jumlah (Rp)
+                      </th>,
+                    ];
+                  })}
+                  <th className="text-right px-4 py-1.5 bg-[#E2E8F0] text-[#0F172A] border-l border-[#CBD5E1]">Rp</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF1F5]">
@@ -281,7 +310,8 @@ export function DailyLedgerView({
                       <td className={`px-3 py-2 num whitespace-nowrap ${weekend ? 'text-[#9A3412]' : 'text-[#475569]'}`}>
                         {formatDateShort(date)}
                       </td>
-                      {kitchens.flatMap((k) => {
+                      {kitchens.flatMap((k, kIdx) => {
+                        const t = getKitchenTheme(k, kIdx);
                         const cellKey = `${date}_${k.id}`;
                         const entry = entryMap.get(cellKey);
                         const pm = entry?.pmCount ?? 0;
@@ -294,6 +324,7 @@ export function DailyLedgerView({
                           <td
                             key={`${cellKey}-pm`}
                             className="px-2 py-1 text-right border-l border-[#E2E6EC] w-[105px]"
+                            style={!weekend ? { backgroundColor: t.cellTint } : undefined}
                           >
                             {isEditing ? (
                               <input
@@ -310,7 +341,8 @@ export function DailyLedgerView({
                                     setEditingCell(null);
                                   }
                                 }}
-                                className="w-20 h-7 px-2 text-right num text-xs font-semibold bg-white border border-[#0F5C46] rounded focus:outline-none"
+                                className="w-20 h-7 px-2 text-right num text-xs font-semibold bg-white border rounded focus:outline-none"
+                                style={{ borderColor: t.chart }}
                               />
                             ) : (
                               <button
@@ -321,12 +353,12 @@ export function DailyLedgerView({
                                     value: pm > 0 ? String(pm) : '',
                                   })
                                 }
-                                className={`w-full h-7 px-2 text-right num rounded hover:bg-[#ECF5F2] hover:border hover:border-[#9CC8B8] transition-colors cursor-text ${
+                                className={`w-full h-7 px-2 text-right num rounded hover:bg-white hover:border hover:border-[#CBD5E1] transition-colors cursor-text ${
                                   isSaving
-                                    ? 'opacity-50 text-[#0F5C46]'
+                                    ? 'opacity-50 text-[#0D9488]'
                                     : pm > 0
                                       ? 'font-semibold text-[#0F172A]'
-                                      : 'text-[#94A3B8] border border-dashed border-[#E2E6EC]'
+                                      : 'text-[#94A3B8] border border-dashed border-[#CBD5E1]/70'
                                 }`}
                                 title="Klik untuk ubah jumlah PM"
                               >
@@ -334,7 +366,11 @@ export function DailyLedgerView({
                               </button>
                             )}
                           </td>,
-                          <td key={`${cellKey}-amt`} className="px-3 py-2 text-right num text-[#334155] whitespace-nowrap w-[120px]">
+                          <td
+                            key={`${cellKey}-amt`}
+                            className="px-3 py-2 text-right num text-[#334155] whitespace-nowrap w-[120px]"
+                            style={!weekend ? { backgroundColor: t.cellTint } : undefined}
+                          >
                             {amt > 0 ? formatRp(amt, false) : ''}
                           </td>,
                         ];
@@ -347,15 +383,15 @@ export function DailyLedgerView({
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-[#F8FAFB] border-t-2 border-[#CBD5E1] font-semibold text-[#0F172A]">
-                  <td className="px-4 py-3 sticky left-0 bg-[#F8FAFB] z-10" colSpan={2}>
+                <tr className="bg-[#0F2744] font-semibold text-white">
+                  <td className="px-4 py-3 sticky left-0 bg-[#0F2744] z-10" colSpan={2}>
                     SUB TOTAL
                   </td>
                   {kitchens.flatMap((k) => {
                     const sumPm = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${k.id}`)?.pmCount ?? 0), 0);
                     const sumAmt = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${k.id}`)?.totalAmount ?? 0), 0);
                     return [
-                      <td key={`${k.id}-tot-pm`} className="px-3 py-3 text-right num border-l border-[#E2E6EC]">
+                      <td key={`${k.id}-tot-pm`} className="px-3 py-3 text-right num border-l border-white/15">
                         {formatNumber(sumPm)}
                       </td>,
                       <td key={`${k.id}-tot-amt`} className="px-3 py-3 text-right num whitespace-nowrap">
@@ -363,7 +399,7 @@ export function DailyLedgerView({
                       </td>,
                     ];
                   })}
-                  <td className="px-4 py-3 text-right num text-[#0F5C46] border-l border-[#CBD5E1] whitespace-nowrap">
+                  <td className="px-4 py-3 text-right num text-[#5EEAD4] border-l border-white/20 whitespace-nowrap">
                     {formatRp(
                       days.reduce(
                         (acc, d) =>
@@ -376,109 +412,131 @@ export function DailyLedgerView({
                 </tr>
               </tfoot>
             </table>
-          ) : (
-            <table className="w-full text-xs border-collapse min-w-[900px]">
-              <thead>
-                <tr className="bg-[#F8FAFB] border-b border-[#CBD5E1] text-[#334155]">
-                  <th className="text-left px-4 py-2.5 font-semibold sticky left-0 bg-[#F8FAFB] z-10">Hari</th>
-                  <th className="text-left px-3 py-2.5 font-semibold">Tanggal</th>
-                  <th className="text-right px-3 py-2.5 font-semibold border-l border-[#E2E6EC]">Jumlah PM</th>
-                  {activeKitchenAllocs.map((a) => (
-                    <th key={a.id} className="text-right px-3 py-2.5 font-semibold border-l border-[#E2E6EC] whitespace-nowrap">
-                      <div>{a.recipientName}</div>
-                      <div className="num text-[11px] font-medium text-[#64748B] mt-0.5">
-                        {formatPercent(a.percentage)}
-                      </div>
+          ) : (() => {
+            const kIdx = Math.max(0, kitchens.findIndex((k) => k.id === activeKitchen.id));
+            const t = getKitchenTheme(activeKitchen, kIdx);
+            const totalPm = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${activeKitchen.id}`)?.pmCount ?? 0), 0);
+            const totalAmt = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${activeKitchen.id}`)?.totalAmount ?? 0), 0);
+            return (
+              <table className="w-full text-xs border-collapse min-w-[900px]">
+                <thead>
+                  <tr className="border-b border-[#CBD5E1]" style={{ backgroundColor: t.headerBg, color: t.text }}>
+                    <th
+                      className="text-left px-4 py-2.5 font-semibold sticky left-0 z-10 text-[#0F172A]"
+                      style={{ backgroundColor: t.headerBg }}
+                    >
+                      Hari
                     </th>
-                  ))}
-                  <th className="text-right px-4 py-2.5 font-semibold border-l border-[#CBD5E1]">Jumlah (Rp)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EEF1F5]">
-                {days.map((date) => {
-                  const weekend = isWeekend(date);
-                  const cellKey = `${date}_${activeKitchen.id}`;
-                  const entry = entryMap.get(cellKey);
-                  const pm = entry?.pmCount ?? 0;
-                  const amt = entry?.totalAmount ?? 0;
-                  const isEditing = editingCell?.date === date && editingCell?.kitchenId === activeKitchen.id;
+                    <th className="text-left px-3 py-2.5 font-semibold text-[#0F172A]">Tanggal</th>
+                    <th
+                      className="text-right px-3 py-2.5 font-semibold border-l border-[#CBD5E1]/70"
+                      style={{ backgroundColor: t.softBg, color: t.text }}
+                    >
+                      Jumlah PM
+                    </th>
+                    {activeKitchenAllocs.map((a) => (
+                      <th
+                        key={a.id}
+                        className="text-right px-3 py-2.5 font-semibold border-l border-[#CBD5E1]/60 whitespace-nowrap"
+                      >
+                        <div>{a.recipientName}</div>
+                        <div className="num text-[11px] font-medium opacity-80 mt-0.5">
+                          {formatPercent(a.percentage)}
+                        </div>
+                      </th>
+                    ))}
+                    <th className="text-right px-4 py-2.5 font-semibold bg-[#0F2744] text-white border-l border-[#CBD5E1]">
+                      Jumlah (Rp)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF1F5]">
+                  {days.map((date) => {
+                    const weekend = isWeekend(date);
+                    const cellKey = `${date}_${activeKitchen.id}`;
+                    const entry = entryMap.get(cellKey);
+                    const pm = entry?.pmCount ?? 0;
+                    const amt = entry?.totalAmount ?? 0;
+                    const isEditing = editingCell?.date === date && editingCell?.kitchenId === activeKitchen.id;
 
-                  return (
-                    <tr key={date} className={weekend ? 'bg-[#FDF4F0]' : 'hover:bg-[#F8FAFB] transition-colors'}>
-                      <td className={`px-4 py-2 font-medium sticky left-0 z-10 ${weekend ? 'bg-[#FDF4F0] text-[#9A3412]' : 'bg-white text-[#334155]'}`}>
-                        {getDayName(date)}
-                      </td>
-                      <td className={`px-3 py-2 num whitespace-nowrap ${weekend ? 'text-[#9A3412]' : 'text-[#475569]'}`}>
-                        {formatDateShort(date)}
-                      </td>
-                      <td className="px-2 py-1 text-right border-l border-[#E2E6EC] w-[100px]">
-                        {isEditing ? (
-                          <input
-                            autoFocus
-                            type="text"
-                            inputMode="numeric"
-                            value={editingCell.value}
-                            onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
-                            onBlur={() => void commitEdit(date, activeKitchen, editingCell.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') void commitEdit(date, activeKitchen, editingCell.value);
-                              else if (e.key === 'Escape') setEditingCell(null);
-                            }}
-                            className="w-20 h-7 px-2 text-right num text-xs font-semibold bg-white border border-[#0F5C46] rounded focus:outline-none"
-                          />
-                        ) : (
-                          <button
-                            onClick={() =>
-                              setEditingCell({
-                                date,
-                                kitchenId: activeKitchen.id,
-                                value: pm > 0 ? String(pm) : '',
-                              })
-                            }
-                            className={`w-full h-7 px-2 text-right num rounded hover:bg-[#ECF5F2] cursor-text ${
-                              pm > 0 ? 'font-semibold text-[#0F172A]' : 'text-[#CBD5E1]'
-                            }`}
-                          >
-                            {pm > 0 ? formatNumber(pm) : '—'}
-                          </button>
-                        )}
-                      </td>
-                      {activeKitchenAllocs.map((a) => (
-                        <td key={a.id} className="px-3 py-2 text-right num text-[#334155] border-l border-[#E2E6EC] whitespace-nowrap">
-                          {amt > 0 ? formatRp(Math.round((amt * a.percentage) / 100), false) : ''}
+                    return (
+                      <tr key={date} className={weekend ? 'bg-[#FDF4F0]' : 'hover:bg-[#F8FAFB] transition-colors'}>
+                        <td className={`px-4 py-2 font-medium sticky left-0 z-10 ${weekend ? 'bg-[#FDF4F0] text-[#9A3412]' : 'bg-white text-[#334155]'}`}>
+                          {getDayName(date)}
                         </td>
-                      ))}
-                      <td className="px-4 py-2 text-right num font-semibold text-[#0F172A] border-l border-[#CBD5E1] whitespace-nowrap">
-                        {amt > 0 ? formatRp(amt, false) : ''}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                {(() => {
-                  const totalPm = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${activeKitchen.id}`)?.pmCount ?? 0), 0);
-                  const totalAmt = days.reduce((acc, d) => acc + (entryMap.get(`${d}_${activeKitchen.id}`)?.totalAmount ?? 0), 0);
-                  return (
-                    <tr className="bg-[#F8FAFB] border-t-2 border-[#CBD5E1] font-semibold text-[#0F172A]">
-                      <td className="px-4 py-3 sticky left-0 bg-[#F8FAFB] z-10" colSpan={2}>
-                        SUB TOTAL
-                      </td>
-                      <td className="px-3 py-3 text-right num border-l border-[#E2E6EC]">{formatNumber(totalPm)}</td>
-                      {activeKitchenAllocs.map((a) => (
-                        <td key={a.id} className="px-3 py-3 text-right num border-l border-[#E2E6EC] whitespace-nowrap">
-                          {formatRp(Math.round((totalAmt * a.percentage) / 100), false)}
+                        <td className={`px-3 py-2 num whitespace-nowrap ${weekend ? 'text-[#9A3412]' : 'text-[#475569]'}`}>
+                          {formatDateShort(date)}
                         </td>
-                      ))}
-                      <td className="px-4 py-3 text-right num text-[#0F5C46] border-l border-[#CBD5E1] whitespace-nowrap">
-                        {formatRp(totalAmt, false)}
+                        <td
+                          className="px-2 py-1 text-right border-l border-[#E2E6EC] w-[100px]"
+                          style={!weekend ? { backgroundColor: t.cellTint } : undefined}
+                        >
+                          {isEditing ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              inputMode="numeric"
+                              value={editingCell.value}
+                              onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
+                              onBlur={() => void commitEdit(date, activeKitchen, editingCell.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void commitEdit(date, activeKitchen, editingCell.value);
+                                else if (e.key === 'Escape') setEditingCell(null);
+                              }}
+                              className="w-20 h-7 px-2 text-right num text-xs font-semibold bg-white border rounded focus:outline-none"
+                              style={{ borderColor: t.chart }}
+                            />
+                          ) : (
+                            <button
+                              onClick={() =>
+                                setEditingCell({
+                                  date,
+                                  kitchenId: activeKitchen.id,
+                                  value: pm > 0 ? String(pm) : '',
+                                })
+                              }
+                              className={`w-full h-7 px-2 text-right num rounded hover:bg-white hover:border hover:border-[#CBD5E1] cursor-text ${
+                                pm > 0 ? 'font-semibold text-[#0F172A]' : 'text-[#CBD5E1]'
+                              }`}
+                            >
+                              {pm > 0 ? formatNumber(pm) : '—'}
+                            </button>
+                          )}
+                        </td>
+                        {activeKitchenAllocs.map((a) => (
+                          <td key={a.id} className="px-3 py-2 text-right num text-[#334155] border-l border-[#E2E6EC] whitespace-nowrap">
+                            {amt > 0 ? formatRp(Math.round((amt * a.percentage) / 100), false) : ''}
+                          </td>
+                        ))}
+                        <td
+                          className="px-4 py-2 text-right num font-semibold text-[#0F172A] border-l border-[#CBD5E1] whitespace-nowrap"
+                          style={!weekend ? { backgroundColor: t.cellTint } : undefined}
+                        >
+                          {amt > 0 ? formatRp(amt, false) : ''}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-[#0F2744] font-semibold text-white">
+                    <td className="px-4 py-3 sticky left-0 bg-[#0F2744] z-10" colSpan={2}>
+                      SUB TOTAL
+                    </td>
+                    <td className="px-3 py-3 text-right num border-l border-white/15">{formatNumber(totalPm)}</td>
+                    {activeKitchenAllocs.map((a) => (
+                      <td key={a.id} className="px-3 py-3 text-right num border-l border-white/15 whitespace-nowrap">
+                        {formatRp(Math.round((totalAmt * a.percentage) / 100), false)}
                       </td>
-                    </tr>
-                  );
-                })()}
-              </tfoot>
-            </table>
-          )}
+                    ))}
+                    <td className="px-4 py-3 text-right num text-[#5EEAD4] border-l border-white/20 whitespace-nowrap">
+                      {formatRp(totalAmt, false)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            );
+          })()}
         </div>
       </div>
     </div>

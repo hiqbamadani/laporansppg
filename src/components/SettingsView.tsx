@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Allocation, Kitchen, Recipient } from '../types/sppg';
 import { formatMonthLabel, formatPercent, formatRp, parseNumericInput } from '../lib/format';
+import { getKitchenTheme, SPLIT_SEGMENT_PALETTE } from '../lib/theme';
 
 interface SettingsViewProps {
   monthKey: string;
@@ -45,18 +46,7 @@ interface DraftRow {
 
 type SubTab = 'split' | 'matrix' | 'recipients';
 
-const SEGMENT_PALETTE = [
-  '#0F5C46',
-  '#1D4E89',
-  '#9A5B13',
-  '#475569',
-  '#2F7A66',
-  '#3B6EA5',
-  '#B87424',
-  '#64748B',
-  '#166534',
-  '#7C2D12',
-];
+const SEGMENT_PALETTE = SPLIT_SEGMENT_PALETTE;
 
 function parsePct(raw: string): number {
   const num = parseFloat(raw.replace(',', '.'));
@@ -371,10 +361,12 @@ export function SettingsView({
   const recipientKitchenUsage = useMemo(() => {
     const map: Record<string, { kitchenName: string; colorHex: string; pct: number }[]> = {};
     for (const r of recipients) map[r.id] = [];
-    for (const k of kitchens) {
+    for (let i = 0; i < kitchens.length; i++) {
+      const k = kitchens[i];
+      const t = getKitchenTheme(k, i);
       for (const a of allocationsByKitchen[k.id] ?? []) {
         if (!map[a.recipientId]) map[a.recipientId] = [];
-        map[a.recipientId].push({ kitchenName: k.name, colorHex: k.colorHex, pct: a.percentage });
+        map[a.recipientId].push({ kitchenName: k.name, colorHex: t.chart, pct: a.percentage });
       }
     }
     return map;
@@ -384,7 +376,8 @@ export function SettingsView({
     <div className="space-y-6">
       {/* Top 3-Kitchen Status Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {kitchenSummaryStats.map(({ kitchen, list, totalPct, rev }) => {
+        {kitchenSummaryStats.map(({ kitchen, list, totalPct, rev }, kIdx) => {
+          const t = getKitchenTheme(kitchen, kIdx);
           const isSelected = subTab === 'split' && selectedKitchenId === kitchen.id;
           const isBalanced = Math.abs(totalPct - 100) <= 0.01;
           return (
@@ -395,24 +388,28 @@ export function SettingsView({
                 setSelectedKitchenId(kitchen.id);
                 setSubTab('split');
               }}
-              className={`text-left bg-white rounded-xl p-4 border transition-colors cursor-pointer ${
-                isSelected ? 'border-[#0F5C46]' : 'border-[#E2E6EC] hover:border-[#CBD5E1]'
+              className={`text-left rounded-xl p-4 border-2 transition-all cursor-pointer ${
+                isSelected ? 'shadow-sm' : 'hover:opacity-95'
               }`}
+              style={{
+                backgroundColor: t.softBg,
+                borderColor: isSelected ? t.chart : t.border,
+              }}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-semibold" style={{ color: kitchen.colorHex }}>
+                <span className="text-sm font-bold" style={{ color: t.text }}>
                   {kitchen.name}
                 </span>
-                <span className={`num text-xs font-semibold ${isBalanced ? 'text-[#15803D]' : 'text-[#B45309]'}`}>
+                <span className={`num text-xs font-semibold ${isBalanced ? 'text-[#047857]' : 'text-[#B45309]'}`}>
                   {formatPercent(totalPct)} {isBalanced ? '· Seimbang' : ''}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-[#64748B]">
-                {list.length} penerima · Pendapatan <span className="num text-[#0F172A]">{formatRp(rev)}</span>
+              <p className="mt-1 text-xs text-[#334155]">
+                {list.length} penerima · Pendapatan <span className="num font-semibold text-[#0F172A]">{formatRp(rev)}</span>
               </p>
 
               {/* Mini proportional allocation bar */}
-              <div className="mt-3 h-2 w-full bg-[#F1F5F9] rounded-full overflow-hidden flex">
+              <div className="mt-3 h-2.5 w-full bg-white/80 rounded-full overflow-hidden flex">
                 {list.map((a, idx) => (
                   <div
                     key={a.id}
@@ -431,27 +428,27 @@ export function SettingsView({
 
       {/* Sub-Navigation Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EAECEF] rounded-lg">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E8F0] rounded-lg">
           <button
             onClick={() => setSubTab('split')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'split' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'split' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Atur per Dapur
           </button>
           <button
             onClick={() => setSubTab('matrix')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'matrix' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'matrix' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Matriks 3 Dapur
           </button>
           <button
             onClick={() => setSubTab('recipients')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-              subTab === 'recipients' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'recipients' ? 'bg-[#0F2744] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
             }`}
           >
             Daftar Penerima &amp; Rekening ({recipients.length})
@@ -468,14 +465,20 @@ export function SettingsView({
       </div>
 
       {/* TAB 1: Per-Kitchen Interactive Percentage Editor */}
-      {subTab === 'split' && (
+      {subTab === 'split' && (() => {
+        const skIdx = Math.max(0, kitchens.findIndex((k) => k.id === selectedKitchenId));
+        const skTheme = getKitchenTheme(selectedKitchen ?? { id: selectedKitchenId, name: selectedKitchenId }, skIdx);
+        return (
         <div className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-3">
+          <div
+            className="px-5 py-4 border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-3"
+            style={{ backgroundColor: skTheme.softBg }}
+          >
             <div>
-              <h2 className="text-sm font-semibold text-[#0F172A]">
+              <h2 className="text-sm font-bold" style={{ color: skTheme.text }}>
                 Skema Persentase {selectedKitchen?.name} — {formatMonthLabel(monthKey)}
               </h2>
-              <p className="text-xs text-[#64748B] mt-0.5">
+              <p className="text-xs text-[#475569] mt-0.5">
                 Perubahan langsung menampilkan simulasi nominal Rupiah dan hanya berlaku untuk bulan {formatMonthLabel(monthKey)}.
               </p>
             </div>
@@ -593,7 +596,7 @@ export function SettingsView({
                                   next[idx] = { ...next[idx], percentageStr: e.target.value };
                                   setDrafts(next);
                                 }}
-                                className="w-24 h-8 px-2.5 text-right num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0F5C46] focus:outline-none"
+                                className="w-24 h-8 px-2.5 text-right num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0D9488] focus:outline-none"
                               />
                               <span className="text-xs text-[#64748B]">%</span>
                             </div>
@@ -607,7 +610,7 @@ export function SettingsView({
                                 <button
                                   type="button"
                                   onClick={() => handleAutoBalanceRow(idx)}
-                                  className="text-[11px] font-medium text-[#0F5C46] hover:underline cursor-pointer"
+                                  className="text-[11px] font-medium text-[#0F766E] hover:underline cursor-pointer"
                                   title="Sesuaikan baris ini agar total tepat 100%"
                                 >
                                   Pas-kan 100%
@@ -660,7 +663,7 @@ export function SettingsView({
                     <select
                       value={pickRecipientId || availableRecipients[0]?.id || ''}
                       onChange={(e) => setPickRecipientId(e.target.value)}
-                      className="h-9 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg text-[#334155] focus:border-[#0F5C46] focus:outline-none"
+                      className="h-9 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg text-[#334155] focus:border-[#0D9488] focus:outline-none"
                     >
                       {availableRecipients.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -671,7 +674,7 @@ export function SettingsView({
                     <button
                       type="button"
                       onClick={handleAddAllocationRow}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#0F5C46] bg-[#ECF5F2] hover:bg-[#DCECE7] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#0F766E] bg-[#F0FDFA] border border-[#99F6E4] hover:bg-[#CCFBF1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Tambah
@@ -692,7 +695,7 @@ export function SettingsView({
                     }}
                     placeholder="Nama penerima baru..."
                     maxLength={80}
-                    className="h-9 w-44 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                    className="h-9 w-44 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -726,7 +729,7 @@ export function SettingsView({
                   type="button"
                   onClick={() => void handleSavePercentages()}
                   disabled={savingPct}
-                  className="h-9 px-4 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-9 px-4 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {savingPct ? 'Menyimpan...' : `Simpan ${selectedKitchen?.name ?? ''}`}
                 </button>
@@ -734,7 +737,8 @@ export function SettingsView({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: All-3-Kitchen Side-by-Side Matrix */}
       {subTab === 'matrix' && (
@@ -759,7 +763,7 @@ export function SettingsView({
                 type="button"
                 onClick={() => void handleSaveAllMatrix()}
                 disabled={savingMatrix}
-                className="h-9 px-4 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="h-9 px-4 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 {savingMatrix ? 'Menyimpan...' : 'Simpan Semua Dapur'}
               </button>
@@ -769,14 +773,23 @@ export function SettingsView({
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse min-w-[640px]">
               <thead>
-                <tr className="bg-[#F8FAFB] border-b border-[#E2E6EC] text-xs font-medium text-[#475569]">
+                <tr className="bg-[#E2E8F0] border-b border-[#CBD5E1] text-xs font-semibold text-[#334155]">
                   <th className="text-left px-5 py-3">Penerima</th>
-                  {kitchens.map((k) => (
-                    <th key={k.id} className="text-right px-4 py-3 w-[160px]" style={{ color: k.colorHex }}>
-                      {k.name} (%)
-                    </th>
-                  ))}
-                  <th className="text-right px-5 py-3 w-[180px]">Estimasi Total (Rp)</th>
+                  {kitchens.map((k, kIdx) => {
+                    const t = getKitchenTheme(k, kIdx);
+                    return (
+                      <th
+                        key={k.id}
+                        className="text-right px-4 py-3 w-[160px] border-l border-[#CBD5E1]"
+                        style={{ backgroundColor: t.headerBg, color: t.text }}
+                      >
+                        {k.name} (%)
+                      </th>
+                    );
+                  })}
+                  <th className="text-right px-5 py-3 w-[180px] bg-[#0F2744] text-white border-l border-[#CBD5E1]">
+                    Estimasi Total (Rp)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF1F5]">
@@ -792,10 +805,15 @@ export function SettingsView({
                         <p className="font-medium text-[#0F172A]">{r.name}</p>
                         {r.roleLabel && <p className="text-[11px] text-[#64748B]">{r.roleLabel}</p>}
                       </td>
-                      {kitchens.map((k) => {
+                      {kitchens.map((k, kIdx) => {
+                        const t = getKitchenTheme(k, kIdx);
                         const cellKey = `${k.id}::${r.id}`;
                         return (
-                          <td key={cellKey} className="px-4 py-2 text-right">
+                          <td
+                            key={cellKey}
+                            className="px-4 py-2 text-right border-l border-[#E2E6EC]"
+                            style={{ backgroundColor: t.cellTint }}
+                          >
                             <input
                               type="text"
                               inputMode="decimal"
@@ -807,12 +825,12 @@ export function SettingsView({
                                   [cellKey]: e.target.value,
                                 }))
                               }
-                              className="w-24 h-8 px-2.5 text-right num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0F5C46] focus:outline-none"
+                              className="w-24 h-8 px-2.5 text-right num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0D9488] focus:outline-none"
                             />
                           </td>
                         );
                       })}
-                      <td className="px-5 py-2.5 text-right num text-sm font-medium text-[#0F172A] whitespace-nowrap">
+                      <td className="px-5 py-2.5 text-right num text-sm font-semibold text-[#0F172A] border-l border-[#CBD5E1] whitespace-nowrap">
                         {estTotal > 0 ? formatRp(estTotal, false) : '—'}
                       </td>
                     </tr>
@@ -820,7 +838,7 @@ export function SettingsView({
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-[#F8FAFB] border-t border-[#CBD5E1] text-xs font-semibold text-[#0F172A]">
+                <tr className="bg-[#0F2744] text-xs font-semibold text-white">
                   <td className="px-5 py-3">TOTAL PERSENTASE</td>
                   {kitchens.map((k) => {
                     const colTotal = Math.round(
@@ -828,12 +846,15 @@ export function SettingsView({
                     ) / 100;
                     const ok = Math.abs(colTotal - 100) <= 0.01;
                     return (
-                      <td key={k.id} className={`px-4 py-3 text-right num ${ok ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
+                      <td
+                        key={k.id}
+                        className={`px-4 py-3 text-right num border-l border-white/15 ${ok ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'}`}
+                      >
                         {formatPercent(colTotal)} {ok ? '' : '(!)'}
                       </td>
                     );
                   })}
-                  <td className="px-5 py-3 text-right num">
+                  <td className="px-5 py-3 text-right num text-[#5EEAD4] border-l border-white/20">
                     {formatRp(
                       kitchens.reduce((acc, k) => acc + (revenueByKitchen[k.id]?.amountTotal ?? 0), 0),
                       false,
@@ -864,14 +885,14 @@ export function SettingsView({
                   value={recipientSearch}
                   onChange={(e) => setRecipientSearch(e.target.value)}
                   placeholder="Cari nama atau bank..."
-                  className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse min-w-[540px]">
                 <thead>
-                  <tr className="bg-[#F8FAFB] border-b border-[#E2E6EC] text-xs font-medium text-[#475569]">
+                  <tr className="bg-[#E2E8F0] border-b border-[#CBD5E1] text-xs font-semibold text-[#334155]">
                     <th className="text-left px-5 py-2.5">Nama &amp; Dapur</th>
                     <th className="text-left px-3 py-2.5">Rekening Tujuan</th>
                     <th className="text-right px-5 py-2.5">Aksi</th>
@@ -884,9 +905,17 @@ export function SettingsView({
                       <tr key={r.id} className="hover:bg-[#F8FAFB]">
                         <td className="px-5 py-3">
                           <p className="font-medium text-[#0F172A]">{r.name}</p>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">
+                          <p className="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">
                             {usage.length > 0
-                              ? usage.map((u) => `${u.kitchenName} ${formatPercent(u.pct)}`).join(' · ')
+                              ? usage.map((u) => (
+                                  <span key={u.kitchenName} className="inline-flex items-center gap-1">
+                                    <span
+                                      className="w-2 h-2 rounded-full inline-block"
+                                      style={{ backgroundColor: u.colorHex }}
+                                    />
+                                    {u.kitchenName} <span className="num">{formatPercent(u.pct)}</span>
+                                  </span>
+                                ))
                               : r.roleLabel || 'Belum masuk skema bulan ini'}
                           </p>
                         </td>
@@ -925,7 +954,7 @@ export function SettingsView({
                             <div className="inline-flex items-center gap-3 text-xs">
                               <button
                                 onClick={() => startEditRec(r)}
-                                className="font-medium text-[#0F5C46] hover:underline cursor-pointer"
+                                className="font-semibold text-[#0F766E] hover:underline cursor-pointer"
                               >
                                 Ubah
                               </button>
@@ -959,7 +988,7 @@ export function SettingsView({
                   onChange={(e) => setRecName(e.target.value)}
                   placeholder="Contoh: KOORDINATOR DAPUR"
                   maxLength={80}
-                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                   required
                 />
               </div>
@@ -971,7 +1000,7 @@ export function SettingsView({
                   onChange={(e) => setRecRole(e.target.value)}
                   placeholder="Contoh: Mitra Lokasi"
                   maxLength={60}
-                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -983,7 +1012,7 @@ export function SettingsView({
                     onChange={(e) => setRecBank(e.target.value)}
                     placeholder="BCA / BRI / BSI"
                     maxLength={60}
-                    className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                    className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -994,7 +1023,7 @@ export function SettingsView({
                     onChange={(e) => setRecAccount(e.target.value)}
                     placeholder="1234567890"
                     maxLength={60}
-                    className="w-full h-9 px-3 num text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                    className="w-full h-9 px-3 num text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1006,7 +1035,7 @@ export function SettingsView({
                   onChange={(e) => setRecHolder(e.target.value)}
                   placeholder="Nama sesuai buku tabungan"
                   maxLength={100}
-                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
               <div>
@@ -1017,7 +1046,7 @@ export function SettingsView({
                   onChange={(e) => setRecNotes(e.target.value)}
                   placeholder="Jadwal pencairan atau info tambahan"
                   maxLength={240}
-                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
 
@@ -1036,7 +1065,7 @@ export function SettingsView({
                 <button
                   type="submit"
                   disabled={savingRec}
-                  className="px-4 py-2 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                 >
                   {savingRec ? 'Menyimpan...' : editingRec ? 'Simpan Perubahan' : 'Tambah Penerima'}
                 </button>
@@ -1058,35 +1087,43 @@ export function SettingsView({
           {rateNotice && <span className="text-xs font-medium text-[#15803D]">{rateNotice}</span>}
         </div>
         <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {kitchens.map((k) => (
-            <div key={k.id} className="border border-[#E2E6EC] rounded-lg p-4 flex items-end justify-between gap-3">
-              <div className="flex-1">
-                <p className="text-xs font-semibold mb-1.5" style={{ color: k.colorHex }}>
-                  {k.name}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-[#64748B]">Rp</span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={kitchenRates[k.id] ?? ''}
-                    onChange={(e) => {
-                      const n = parseNumericInput(e.target.value);
-                      setKitchenRates((prev) => ({ ...prev, [k.id]: n > 0 ? formatRp(n, false) : '' }));
-                    }}
-                    className="w-full h-9 px-2.5 num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0F5C46] focus:outline-none"
-                  />
-                </div>
-              </div>
-              <button
-                onClick={() => void handleSaveKitchenRate(k)}
-                disabled={savingKitchenId === k.id}
-                className="h-9 px-3 text-xs font-medium text-[#334155] bg-[#F8FAFB] hover:bg-[#EAECEF] border border-[#CBD5E1] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+          {kitchens.map((k, kIdx) => {
+            const t = getKitchenTheme(k, kIdx);
+            return (
+              <div
+                key={k.id}
+                className="border rounded-xl p-4 flex items-end justify-between gap-3"
+                style={{ backgroundColor: t.softBg, borderColor: t.border }}
               >
-                {savingKitchenId === k.id ? '...' : 'Simpan'}
-              </button>
-            </div>
-          ))}
+                <div className="flex-1">
+                  <p className="text-xs font-bold mb-1.5" style={{ color: t.text }}>
+                    {k.name}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-[#475569]">Rp</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={kitchenRates[k.id] ?? ''}
+                      onChange={(e) => {
+                        const n = parseNumericInput(e.target.value);
+                        setKitchenRates((prev) => ({ ...prev, [k.id]: n > 0 ? formatRp(n, false) : '' }));
+                      }}
+                      className="w-full h-9 px-2.5 num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0D9488] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  onClick={() => void handleSaveKitchenRate(k)}
+                  disabled={savingKitchenId === k.id}
+                  className="h-9 px-3 text-xs font-semibold text-white rounded-md transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  style={{ backgroundColor: t.chart }}
+                >
+                  {savingKitchenId === k.id ? '...' : 'Simpan'}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

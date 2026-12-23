@@ -214,7 +214,7 @@ export function TransferModal({
               <select
                 value={recipientId}
                 onChange={(e) => handleRecipientChange(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 required
               >
                 {recipients.map((r) => (
@@ -231,7 +231,7 @@ export function TransferModal({
                 type="date"
                 value={transferDate}
                 onChange={(e) => setTransferDate(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 required
               />
             </div>
@@ -256,7 +256,7 @@ export function TransferModal({
                 <button
                   type="button"
                   onClick={handleFillRemaining}
-                  className="text-xs font-medium text-[#0F5C46] hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   Isi sisa
                 </button>
@@ -276,7 +276,7 @@ export function TransferModal({
                   setAmountInput(n > 0 ? formatRp(n, false) : '');
                 }}
                 placeholder="Contoh: 5.000.000"
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white num text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white num text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 required
               />
             </div>
@@ -286,7 +286,7 @@ export function TransferModal({
               <select
                 value={kitchenScope}
                 onChange={(e) => setKitchenScope(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
               >
                 <option value="all">Gabungan Semua Dapur</option>
                 {kitchens.map((k) => (
@@ -308,7 +308,7 @@ export function TransferModal({
                   onChange={(e) => setDestinationBank(e.target.value)}
                   placeholder="BCA / BRI / Tunai"
                   maxLength={60}
-                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
               <div>
@@ -319,7 +319,7 @@ export function TransferModal({
                   onChange={(e) => setDestinationAccount(e.target.value)}
                   placeholder="1234567890"
                   maxLength={60}
-                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white num text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white num text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
               <div>
@@ -330,7 +330,7 @@ export function TransferModal({
                   onChange={(e) => setDestinationName(e.target.value)}
                   placeholder="Nama pemilik rek"
                   maxLength={100}
-                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                 />
               </div>
             </div>
@@ -352,7 +352,7 @@ export function TransferModal({
                     : 'Contoh: Potongan kasbon sebelumnya'
               }
               maxLength={240}
-              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0F5C46] focus:outline-none"
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
             />
           </div>
 
@@ -373,7 +373,7 @@ export function TransferModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-sm font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
             >
               {saving ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Simpan Catatan'}
             </button>

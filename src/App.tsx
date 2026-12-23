@@ -103,29 +103,29 @@ function AppShell() {
     (data.kitchens.length === 0 || data.recipients.length === 0);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex">
+    <div className="min-h-screen bg-[#F1F5FA] flex">
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/45 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-white border-r border-[#E2E6EC] flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0F2744] text-slate-200 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div>
-          <div className="h-14 px-5 border-b border-[#E2E6EC] flex items-center justify-between">
-            <span className="text-base font-bold tracking-tight text-[#0F172A] whitespace-nowrap">
-              Laporan SPPG
+          <div className="h-14 px-5 border-b border-white/10 flex items-center justify-between">
+            <span className="text-base font-bold tracking-tight text-white whitespace-nowrap">
+              Laporan <span className="text-[#5EEAD4]">SPPG</span>
             </span>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1.5 text-[#64748B] hover:text-[#0F172A]"
+              className="lg:hidden p-1.5 text-slate-300 hover:text-white"
               aria-label="Tutup menu"
             >
               <X className="w-4 h-4" />
@@ -145,8 +145,8 @@ function AppShell() {
                   }}
                   className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#ECF5F2] text-[#0F5C46]'
-                      : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFB]'
+                      ? 'bg-[#0D9488] text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -157,16 +157,16 @@ function AppShell() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-[#E2E6EC]">
+        <div className="p-4 border-t border-white/10">
           <div className="mb-3">
-            <p className="text-xs font-medium text-[#0F172A] truncate">
+            <p className="text-xs font-medium text-white truncate">
               {user.displayName || 'Pengelola SPPG'}
             </p>
-            <p className="text-[11px] text-[#64748B] truncate">{formatAccountLabel(user.email)}</p>
+            <p className="text-[11px] text-[#99F6E4]/80 truncate">{formatAccountLabel(user.email)}</p>
           </div>
           <button
             onClick={() => void signOut(auth)}
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] border border-[#E2E6EC] rounded-lg transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 border border-white/15 rounded-lg transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Keluar
@@ -218,7 +218,7 @@ function AppShell() {
             {!needsSetup && !isLoadingInitial && (
               <button
                 onClick={() => openTransferModal({ entryType: 'transfer' })}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white bg-[#0F5C46] hover:bg-[#0B4736] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Catat Transfer</span>

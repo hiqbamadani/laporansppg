@@ -4,18 +4,18 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #F6F7F9;
+  --color-canvas: #F1F5FA;
   --color-surface: #FFFFFF;
   --color-ink: #0F172A;
   --color-ink-muted: #475569;
   --color-ink-subtle: #64748B;
-  --color-line: #E2E6EC;
-  --color-brand: #0F5C46;
-  --color-brand-hover: #0B4736;
-  --color-brand-soft: #ECF5F2;
-  --color-kitchen-pagu: #0F5C46;
-  --color-kitchen-ngasem: #1D4E89;
-  --color-kitchen-tugurejo: #9A5B13;
+  --color-line: #DCE3EE;
+  --color-brand: #0D9488;
+  --color-brand-hover: #0F766E;
+  --color-brand-soft: #F0FDFA;
+  --color-kitchen-pagu: #0D9488;
+  --color-kitchen-ngasem: #2563EB;
+  --color-kitchen-tugurejo: #F97316;
 }
 
 @layer base {
