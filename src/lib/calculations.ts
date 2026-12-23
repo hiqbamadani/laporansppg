@@ -90,6 +90,10 @@ export function computeMonthlySummaries(
     recSummary.byKitchen[alloc.kitchenId] = {
       percentage: alloc.percentage,
       share,
+      adjustmentAdd: 0,
+      adjustmentSub: 0,
+      transferred: 0,
+      remaining: share,
     };
     recSummary.baseEntitlement += share;
   }
@@ -97,13 +101,29 @@ export function computeMonthlySummaries(
   for (const tx of transfers) {
     const recSummary = summaryMap.get(tx.recipientId);
     if (!recSummary) continue;
+    const scopedKitchen =
+      tx.kitchenScope && tx.kitchenScope !== 'all' ? tx.kitchenScope : null;
+    if (scopedKitchen && !recSummary.byKitchen[scopedKitchen]) {
+      recSummary.byKitchen[scopedKitchen] = {
+        percentage: 0,
+        share: 0,
+        adjustmentAdd: 0,
+        adjustmentSub: 0,
+        transferred: 0,
+        remaining: 0,
+      };
+    }
+
     if (tx.entryType === 'adjustment_add') {
       recSummary.adjustmentAdd += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentAdd += tx.amount;
     } else if (tx.entryType === 'adjustment_sub') {
       recSummary.adjustmentSub += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentSub += tx.amount;
     } else {
       recSummary.transferred += tx.amount;
       recSummary.transferCount += 1;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].transferred += tx.amount;
     }
   }
 
@@ -112,6 +132,10 @@ export function computeMonthlySummaries(
   let totalRemaining = 0;
 
   const recipientSummaries = Array.from(summaryMap.values()).map((s) => {
+    for (const kId of Object.keys(s.byKitchen)) {
+      const part = s.byKitchen[kId];
+      part.remaining = part.share + part.adjustmentAdd - part.adjustmentSub - part.transferred;
+    }
     const netEntitlement = s.baseEntitlement + s.adjustmentAdd - s.adjustmentSub;
     const remaining = netEntitlement - s.transferred;
     let status: RecipientSummary['status'] = 'kosong';

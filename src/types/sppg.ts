@@ -109,7 +109,17 @@ export interface TransferLog {
 
 export interface RecipientSummary {
   recipient: Recipient;
-  byKitchen: Record<string, { percentage: number; share: number }>;
+  byKitchen: Record<
+    string,
+    {
+      percentage: number;
+      share: number;
+      adjustmentAdd: number;
+      adjustmentSub: number;
+      transferred: number;
+      remaining: number;
+    }
+  >;
   baseEntitlement: number;
   adjustmentAdd: number;
   adjustmentSub: number;

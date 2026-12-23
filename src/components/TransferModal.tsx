@@ -93,10 +93,57 @@ export function TransferModal({
     }
   }, [open, editing, defaultRecipientId, defaultEntryType, recipients, summaries]);
 
+  const getScopedStats = (sum: RecipientSummary | undefined, scope: string) => {
+    if (!sum) {
+      return { net: 0, transferred: 0, remaining: 0 };
+    }
+    if (scope === 'all') {
+      return {
+        net: sum.netEntitlement,
+        transferred: sum.transferred,
+        remaining: sum.remaining,
+      };
+    }
+    const part = sum.byKitchen[scope];
+    if (!part) {
+      return { net: 0, transferred: 0, remaining: 0 };
+    }
+    const net = part.share + part.adjustmentAdd - part.adjustmentSub;
+    return {
+      net,
+      transferred: part.transferred,
+      remaining: part.remaining,
+    };
+  };
+
+  const applyAutoAmount = (targetRecId: string, scope: string, type: TransferEntryType) => {
+    if (type !== 'transfer') return;
+    const sum = summaries.find((s) => s.recipient.id === targetRecId);
+    const { remaining } = getScopedStats(sum, scope);
+    setAmountInput(remaining > 0 ? formatRp(remaining, false) : '');
+  };
+
   const selectedSummary = useMemo(
     () => summaries.find((s) => s.recipient.id === recipientId),
     [summaries, recipientId],
   );
+
+  const scopedStats = useMemo(
+    () => getScopedStats(selectedSummary, kitchenScope),
+    [selectedSummary, kitchenScope],
+  );
+
+  const selectedScopeLabel =
+    kitchenScope === 'all'
+      ? 'Semua Dapur'
+      : kitchens.find((k) => k.id === kitchenScope)?.name ?? kitchenScope;
+
+  const handleEntryTypeChange = (newType: TransferEntryType) => {
+    setEntryType(newType);
+    if (!editing && newType === 'transfer') {
+      applyAutoAmount(recipientId, kitchenScope, newType);
+    }
+  };
 
   const handleRecipientChange = (newId: string) => {
     setRecipientId(newId);
@@ -105,17 +152,20 @@ export function TransferModal({
       setDestinationBank(rec.bankName || '');
       setDestinationAccount(rec.accountNumber || '');
       setDestinationName(rec.accountHolder || rec.name || '');
+      applyAutoAmount(newId, kitchenScope, entryType);
+    }
+  };
+
+  const handleKitchenScopeChange = (newScope: string) => {
+    setKitchenScope(newScope);
+    if (!editing) {
+      applyAutoAmount(recipientId, newScope, entryType);
     }
   };
 
   const handleFillRemaining = () => {
-    if (!selectedSummary) return;
-    const base =
-      kitchenScope === 'all'
-        ? selectedSummary.remaining
-        : selectedSummary.byKitchen[kitchenScope]?.share ?? 0;
-    if (base > 0) {
-      setAmountInput(formatRp(base, false));
+    if (scopedStats.remaining > 0) {
+      setAmountInput(formatRp(scopedStats.remaining, false));
     }
   };
 
@@ -196,7 +246,7 @@ export function TransferModal({
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setEntryType(opt.value)}
+                onClick={() => handleEntryTypeChange(opt.value)}
                 className={`px-2 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   entryType === opt.value
                     ? 'bg-white text-[#0F172A] shadow-sm'
@@ -237,22 +287,23 @@ export function TransferModal({
             </div>
           </div>
 
-          {/* Remaining entitlement quick info */}
+          {/* Remaining entitlement quick info scoped to selected kitchen */}
           {selectedSummary && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#F8FAFB] border border-[#E2E6EC] text-xs">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#475569]">
-                <span>Hak bersih: <strong className="num text-[#0F172A]">{formatRp(selectedSummary.netEntitlement)}</strong></span>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-xs">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#334155]">
+                <span className="font-semibold text-[#0369A1]">{selectedScopeLabel}:</span>
+                <span>Hak bersih <strong className="num text-[#0F172A]">{formatRp(scopedStats.net)}</strong></span>
                 <span aria-hidden="true">·</span>
-                <span>Sudah TF: <strong className="num text-[#0F172A]">{formatRp(selectedSummary.transferred)}</strong></span>
+                <span>Sudah TF <strong className="num text-[#0F172A]">{formatRp(scopedStats.transferred)}</strong></span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Sisa:{' '}
-                  <strong className={`num ${selectedSummary.remaining > 0 ? 'text-[#B45309]' : 'text-[#15803D]'}`}>
-                    {formatRp(selectedSummary.remaining)}
+                  Sisa{' '}
+                  <strong className={`num ${scopedStats.remaining > 0 ? 'text-[#B45309]' : 'text-[#047857]'}`}>
+                    {formatRp(scopedStats.remaining)}
                   </strong>
                 </span>
               </div>
-              {entryType === 'transfer' && selectedSummary.remaining > 0 && (
+              {entryType === 'transfer' && scopedStats.remaining > 0 && (
                 <button
                   type="button"
                   onClick={handleFillRemaining}
@@ -285,7 +336,7 @@ export function TransferModal({
               <label className="block text-xs font-medium text-[#334155] mb-1.5">Sumber Dapur</label>
               <select
                 value={kitchenScope}
-                onChange={(e) => setKitchenScope(e.target.value)}
+                onChange={(e) => handleKitchenScopeChange(e.target.value)}
                 className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
               >
                 <option value="all">Gabungan Semua Dapur</option>
