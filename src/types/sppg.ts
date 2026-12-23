@@ -1,0 +1,134 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type TransferEntryType = 'transfer' | 'adjustment_add' | 'adjustment_sub';
+
+export type NavTab = 'overview' | 'daily' | 'transfers' | 'settings';
+
+export const LIMITS = {
+  ID_MAX: 128,
+  NAME_MAX: 80,
+  KITCHEN_NAME_MAX: 60,
+  ROLE_MAX: 60,
+  BANK_MAX: 60,
+  ACCOUNT_MAX: 60,
+  HOLDER_MAX: 100,
+  NOTE_MAX: 240,
+  DAILY_NOTE_MAX: 200,
+  RATE_MAX: 1_000_000,
+  PM_MAX: 1_000_000,
+  AMOUNT_MAX: 100_000_000_000,
+} as const;
+
+export const REGEX = {
+  ID: /^[a-zA-Z0-9_-]+$/,
+  MONTH_KEY: /^[0-9]{4}-[0-9]{2}$/,
+  DATE: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  COLOR: /^#[0-9a-fA-F]{6}$/,
+} as const;
+
+export interface UserProfile {
+  ownerId: string;
+  displayName: string;
+  defaultRatePerPm: number;
+  initialized: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Kitchen {
+  id: string;
+  ownerId: string;
+  name: string;
+  colorHex: string;
+  ratePerPm: number;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Recipient {
+  id: string;
+  ownerId: string;
+  name: string;
+  roleLabel: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  notes: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Allocation {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  kitchenId: string;
+  recipientId: string;
+  recipientName: string;
+  percentage: number;
+  sortOrder: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface DailyEntry {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  date: string;
+  kitchenId: string;
+  pmCount: number;
+  ratePerPm: number;
+  totalAmount: number;
+  note: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface TransferLog {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  transferDate: string;
+  recipientId: string;
+  recipientName: string;
+  kitchenScope: string; // 'all' or kitchenId
+  entryType: TransferEntryType;
+  amount: number;
+  destinationBank: string;
+  destinationAccount: string;
+  destinationName: string;
+  note: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RecipientSummary {
+  recipient: Recipient;
+  byKitchen: Record<string, { percentage: number; share: number }>;
+  baseEntitlement: number;
+  adjustmentAdd: number;
+  adjustmentSub: number;
+  netEntitlement: number;
+  transferred: number;
+  remaining: number;
+  transferCount: number;
+  status: 'lunas' | 'sebagian' | 'belum' | 'lebih' | 'kosong';
+}
+
+export function sanitizeId(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return (cleaned || `item_${Date.now()}`).slice(0, LIMITS.ID_MAX);
+}
+
+export function clampStr(val: string, max: number): string {
+  return val.trim().slice(0, max);
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Laporan SPPG",
+  "description": "Aplikasi pencatatan insentif harian, pengaturan persentase bagi hasil yang fleksibel, serta pelacakan jadwal dan riwayat transfer pencairan dana untuk 3 dapur SPPG (Pagu, Ngasem, Tugurejo).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private workspace settings and bootstrap state owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "defaultRatePerPm": { "type": "number" },
+        "initialized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "defaultRatePerPm", "initialized", "createdAt", "updatedAt"]
+    },
+    "Kitchen": {
+      "title": "Kitchen",
+      "description": "SPPG kitchen unit managed monthly (e.g., PAGU, NGASEM, TUGUREJO).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "colorHex": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ratePerPm": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "colorHex", "ratePerPm", "sortOrder", "isActive", "createdAt", "updatedAt"]
+    },
+    "Recipient": {
+      "title": "Recipient",
+      "description": "Beneficiary or division receiving a percentage share of daily kitchen incentives.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "roleLabel": { "type": "string", "maxLength": 60 },
+        "bankName": { "type": "string", "maxLength": 60 },
+        "accountNumber": { "type": "string", "maxLength": 60 },
+        "accountHolder": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "roleLabel", "bankName", "accountNumber", "accountHolder", "notes", "sortOrder", "isActive", "createdAt", "updatedAt"]
+    },
+    "Allocation": {
+      "title": "Allocation",
+      "description": "Monthly percentage split line linking a kitchen and recipient for a specific YYYY-MM month.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "kitchenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "percentage": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "kitchenId", "recipientId", "recipientName", "percentage", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "DailyEntry": {
+      "title": "DailyEntry",
+      "description": "Daily beneficiary (PM) count and computed incentive revenue for one kitchen on one date.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "kitchenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pmCount": { "type": "number" },
+        "ratePerPm": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "date", "kitchenId", "pmCount", "ratePerPm", "totalAmount", "note", "createdAt", "updatedAt"]
+    },
+    "TransferLog": {
+      "title": "TransferLog",
+      "description": "Disbursement transfer or manual addition/deduction adjustment recorded for a recipient in a specific month.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "transferDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "recipientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kitchenScope": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["transfer", "adjustment_add", "adjustment_sub"] },
+        "amount": { "type": "number" },
+        "destinationBank": { "type": "string", "maxLength": 60 },
+        "destinationAccount": { "type": "string", "maxLength": 60 },
+        "destinationName": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "transferDate", "recipientId", "recipientName", "kitchenScope", "entryType", "amount", "destinationBank", "destinationAccount", "destinationName", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated workspace profile document."
+    },
+    "/users/{userId}/kitchens/{kitchenId}": {
+      "schema": { "$ref": "#/entities/Kitchen" },
+      "description": "Kitchen definitions owned by the user."
+    },
+    "/users/{userId}/recipients/{recipientId}": {
+      "schema": { "$ref": "#/entities/Recipient" },
+      "description": "Beneficiary directory with bank destination details owned by the user."
+    },
+    "/users/{userId}/allocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/Allocation" },
+      "description": "Monthly percentage split configuration per kitchen and recipient."
+    },
+    "/users/{userId}/dailyEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/DailyEntry" },
+      "description": "Daily PM counts and calculated revenue per kitchen."
+    },
+    "/users/{userId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/TransferLog" },
+      "description": "Transfer disbursements and manual addition/deduction adjustments."
+    }
+  }
+}
