@@ -128,57 +128,31 @@ export function OverviewView({
     };
   }, [chartData, metricMode]);
 
-  const payoutBreakdown = useMemo(() => {
-    let fulfilled = 0;
-    let totalUnderpaid = 0;
-    let totalOverpaid = 0;
+  const transferDonutData = useMemo(() => {
+    const paid = Math.max(0, totalTransferred);
+    const unpaid = Math.max(0, totalRemaining);
+    if (paid === 0 && unpaid === 0) return [];
+    return [
+      { name: 'Sudah Ditransfer', value: paid, color: CHART_STATUS_COLORS.paid },
+      { name: 'Sisa Belum Transfer', value: unpaid, color: CHART_STATUS_COLORS.remaining },
+    ];
+  }, [totalTransferred, totalRemaining]);
 
-    const groups: Record<
-      Exclude<RecipientSummary['status'], 'kosong'>,
-      { count: number; totalAmount: number; remaining: number; overpaid: number }
-    > = {
-      lunas: { count: 0, totalAmount: 0, remaining: 0, overpaid: 0 },
-      sebagian: { count: 0, totalAmount: 0, remaining: 0, overpaid: 0 },
-      belum: { count: 0, totalAmount: 0, remaining: 0, overpaid: 0 },
-      lebih: { count: 0, totalAmount: 0, remaining: 0, overpaid: 0 },
+  const statusBreakdown = useMemo(() => {
+    const groups: Record<Exclude<RecipientSummary['status'], 'kosong'>, { count: number; totalAmount: number; remaining: number }> = {
+      lunas: { count: 0, totalAmount: 0, remaining: 0 },
+      sebagian: { count: 0, totalAmount: 0, remaining: 0 },
+      belum: { count: 0, totalAmount: 0, remaining: 0 },
+      lebih: { count: 0, totalAmount: 0, remaining: 0 },
     };
-
     for (const r of recipientSummaries) {
-      const ent = Math.max(0, r.netEntitlement);
-      const tf = Math.max(0, r.transferred);
-      fulfilled += Math.min(tf, ent);
-      if (r.remaining > 0) totalUnderpaid += r.remaining;
-      if (r.remaining < 0) totalOverpaid += Math.abs(r.remaining);
-
       if (r.status === 'kosong') continue;
       groups[r.status].count += 1;
       groups[r.status].totalAmount += r.netEntitlement;
-      if (r.remaining > 0) groups[r.status].remaining += r.remaining;
-      if (r.remaining < 0) groups[r.status].overpaid += Math.abs(r.remaining);
+      groups[r.status].remaining += Math.max(0, r.remaining);
     }
-
-    const donutData: { name: string; value: number; color: string }[] = [];
-    if (fulfilled > 0) {
-      donutData.push({ name: 'Sudah Ditransfer', value: fulfilled, color: CHART_STATUS_COLORS.paid });
-    }
-    if (totalUnderpaid > 0) {
-      donutData.push({ name: 'Kurang Bayar', value: totalUnderpaid, color: CHART_STATUS_COLORS.remaining });
-    }
-    if (totalOverpaid > 0) {
-      donutData.push({ name: 'Lebih Bayar', value: totalOverpaid, color: '#2563EB' });
-    }
-
-    return {
-      fulfilled,
-      totalUnderpaid,
-      totalOverpaid,
-      groups,
-      donutData,
-    };
+    return groups;
   }, [recipientSummaries]);
-
-  const transferDonutData = payoutBreakdown.donutData;
-  const statusBreakdown = payoutBreakdown.groups;
 
   const recipientBarData = useMemo(() => {
     return recipientSummaries
@@ -202,10 +176,6 @@ export function OverviewView({
   const activeRecipientsCount = recipientSummaries.filter((r) => r.status !== 'kosong').length;
   const settledRecipientsCount = statusBreakdown.lunas.count + statusBreakdown.lebih.count;
   const paidPct = totalNetEntitlement > 0 ? Math.min(100, Math.round((totalTransferred / totalNetEntitlement) * 100)) : 0;
-  const fulfilledPct =
-    totalNetEntitlement > 0
-      ? Math.min(100, Math.round((payoutBreakdown.fulfilled / totalNetEntitlement) * 100))
-      : 0;
 
   const formatYAxis = (v: number) => {
     if (metricMode === 'pm') return v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}rb` : String(v);
@@ -662,14 +632,15 @@ export function OverviewView({
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="num text-2xl font-bold text-[#0F766E]">{fulfilledPct}%</span>
+                  <span className="num text-2xl font-bold text-[#0F766E]">{paidPct}%</span>
                   <span className="text-[11px] font-medium text-[#059669]">Tersalurkan</span>
                 </div>
               </div>
 
               <div className="space-y-2 text-xs">
-                {(['lunas', 'sebagian', 'belum'] as const).map((statusKey) => {
+                {(['lunas', 'sebagian', 'belum', 'lebih'] as const).map((statusKey) => {
                   const info = statusBreakdown[statusKey];
+                  if (statusKey === 'lebih' && info.count === 0) return null;
                   const meta = STATUS_META[statusKey];
                   return (
                     <div
@@ -682,31 +653,13 @@ export function OverviewView({
                       </div>
                       <div className="text-right">
                         <p className="num font-semibold text-[#0F172A]">{formatRp(info.totalAmount, false)}</p>
-                        {info.remaining > 0 && (
-                          <p className="num text-[11px] font-medium text-[#B45309]">kurang {formatRp(info.remaining, false)}</p>
-                        )}
-                        {info.overpaid > 0 && (
-                          <p className="num text-[11px] font-medium text-[#1D4ED8]">lebih {formatRp(info.overpaid, false)}</p>
+                        {info.remaining > 0 && statusKey !== 'lunas' && (
+                          <p className="num text-[11px] text-[#B45309]">sisa {formatRp(info.remaining, false)}</p>
                         )}
                       </div>
                     </div>
                   );
                 })}
-
-                <div className="pt-2 mt-2 border-t border-[#E2E8F0] grid grid-cols-2 gap-2">
-                  <div className="px-2.5 py-2 rounded-lg bg-[#FFFBEB] border border-[#FCD34D]">
-                    <p className="text-[10px] font-semibold text-[#B45309]">Kurang Bayar</p>
-                    <p className="num text-xs font-bold text-[#92400E] mt-0.5">
-                      {formatRp(payoutBreakdown.totalUnderpaid, false)}
-                    </p>
-                  </div>
-                  <div className="px-2.5 py-2 rounded-lg bg-[#EFF6FF] border border-[#93C5FD]">
-                    <p className="text-[10px] font-semibold text-[#1D4ED8]">Lebih Bayar</p>
-                    <p className="num text-xs font-bold text-[#1E3A8A] mt-0.5">
-                      {formatRp(payoutBreakdown.totalOverpaid, false)}
-                    </p>
-                  </div>
-                </div>
               </div>
             </div>
           )}
