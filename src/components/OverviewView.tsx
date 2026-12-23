@@ -668,9 +668,8 @@ export function OverviewView({
               </div>
 
               <div className="space-y-2 text-xs">
-                {(['lunas', 'sebagian', 'belum', 'lebih'] as const).map((statusKey) => {
+                {(['lunas', 'sebagian', 'belum'] as const).map((statusKey) => {
                   const info = statusBreakdown[statusKey];
-                  if (statusKey === 'lebih' && info.count === 0) return null;
                   const meta = STATUS_META[statusKey];
                   return (
                     <div
