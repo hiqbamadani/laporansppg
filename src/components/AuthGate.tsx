@@ -100,7 +100,7 @@ export function AuthGate() {
           <div>
             <p className="text-xs font-bold tracking-wide text-[#0D9488]">Laporan SPPG</p>
             <h1 className="mt-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] leading-tight text-balance">
-              Masuk ke buku kas 3 dapur
+              Laporan Insentif SPPG
             </h1>
             <p className="mt-2 text-sm text-[#475569] leading-relaxed">
               Gunakan username dan password untuk mengelola insentif harian, persentase bagi hasil, serta riwayat transfer.
