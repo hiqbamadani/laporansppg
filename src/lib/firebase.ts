@@ -1,13 +1,25 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const SYNTHETIC_EMAIL_DOMAIN = 'sppg.app';
+
+export function usernameToAuthEmail(rawUsername: string): string {
+  const cleaned = rawUsername.trim().toLowerCase();
+  if (cleaned.includes('@')) return cleaned;
+  return `${cleaned}@${SYNTHETIC_EMAIL_DOMAIN}`;
+}
+
+export function formatAccountLabel(email: string | null | undefined): string {
+  if (!email) return '';
+  const suffix = `@${SYNTHETIC_EMAIL_DOMAIN}`;
+  return email.endsWith(suffix) ? `@${email.slice(0, -suffix.length)}` : email;
+}
 
 export enum OperationType {
   CREATE = 'create',

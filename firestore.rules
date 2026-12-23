@@ -16,14 +16,11 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
     function isOwnerPath(userId) {
-      return isVerified() && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
     function isValidMonthKey(val) {
       return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');

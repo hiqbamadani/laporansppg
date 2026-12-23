@@ -12,7 +12,7 @@ import {
   Table2,
   X,
 } from 'lucide-react';
-import { auth } from './lib/firebase';
+import { auth, formatAccountLabel } from './lib/firebase';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonth } from './lib/format';
 import { computeMonthlySummaries } from './lib/calculations';
 import { useSppgData } from './hooks/useSppgData';
@@ -162,7 +162,7 @@ function AppShell() {
             <p className="text-xs font-medium text-[#0F172A] truncate">
               {user.displayName || 'Pengelola SPPG'}
             </p>
-            <p className="text-[11px] text-[#64748B] truncate">{user.email}</p>
+            <p className="text-[11px] text-[#64748B] truncate">{formatAccountLabel(user.email)}</p>
           </div>
           <button
             onClick={() => void signOut(auth)}
@@ -244,7 +244,7 @@ function AppShell() {
               <div className="bg-white border border-[#FECACA] rounded-2xl p-8">
                 <h2 className="text-lg font-semibold text-[#0F172A]">Gagal Memuat Data</h2>
                 <p className="mt-2 text-sm text-[#475569] leading-relaxed">
-                  Koneksi atau izin akses ke database mengalami kendala. Pastikan Anda masuk dengan akun Google yang terverifikasi, lalu coba lagi.
+                  Koneksi atau izin akses ke database mengalami kendala. Pastikan Anda sudah masuk dengan username dan password yang benar, lalu coba lagi.
                 </p>
                 <div className="mt-4 p-3 rounded-lg bg-[#FEF2F2] text-xs font-mono text-[#991B1B] break-all">
                   {data.loadError}
