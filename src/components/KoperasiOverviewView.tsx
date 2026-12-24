@@ -40,7 +40,8 @@ interface KoperasiOverviewViewProps {
   totalTransferred: number;
   recipientSummaries: RecipientSummary[];
   onQuickTransfer: (recipientId: string, entryType?: TransferEntryType) => void;
-  onGoToDaily: (subTab?: 'income' | 'ops') => void;
+  onGoToIncome: () => void;
+  onGoToOps: () => void;
   onGoToSettings: () => void;
 }
 
@@ -67,7 +68,8 @@ export function KoperasiOverviewView({
   totalTransferred,
   recipientSummaries,
   onQuickTransfer,
-  onGoToDaily,
+  onGoToIncome,
+  onGoToOps,
   onGoToSettings,
 }: KoperasiOverviewViewProps) {
   const kitchenThemeMap = useMemo(() => {
@@ -428,13 +430,22 @@ export function KoperasiOverviewView({
               Rincian pemasukan, pos biaya operasional (% maupun nominal tetap), dan sisa siap dibagi
             </p>
           </div>
-          <button
-            onClick={() => onGoToDaily('ops')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            Ubah Operasional
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              onClick={onGoToIncome}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Ubah Pemasukan
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={onGoToOps}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#E11D48] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Ubah Operasional
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">

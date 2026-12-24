@@ -1,0 +1,410 @@
+import { useState } from 'react';
+import { Copy, Download, Plus, Trash2 } from 'lucide-react';
+import type { Kitchen, KoperasiCalcType } from '../types/sppg';
+import type { KoperasiOpsRow } from '../lib/koperasiCalculations';
+import {
+  downloadCsv,
+  formatMonthLabel,
+  formatPercent,
+  formatRp,
+  parseNumericInput,
+} from '../lib/format';
+import { getKitchenTheme } from '../lib/theme';
+
+interface KoperasiOpsViewProps {
+  monthKey: string;
+  kitchens: Kitchen[];
+  incomeByKitchen: Record<string, { amountTotal: number; activeDays: number }>;
+  opsTotalByKitchen: Record<string, number>;
+  netByKitchen: Record<string, number>;
+  opsRows: KoperasiOpsRow[];
+  totalIncome: number;
+  totalOps: number;
+  totalNetAvailable: number;
+  onSaveOpsCell: (
+    monthKey: string,
+    kitchenId: string,
+    itemKey: string,
+    name: string,
+    calcType: KoperasiCalcType,
+    value: number,
+    sortOrder: number,
+    note?: string,
+  ) => Promise<void>;
+  onAddOpsItem: (
+    monthKey: string,
+    kitchenIds: string[],
+    name: string,
+    calcType: KoperasiCalcType,
+    defaultValue: number,
+  ) => Promise<void>;
+  onDeleteOpsItem: (itemKey: string) => Promise<void>;
+  onCopyPrevOps: (monthKey: string, kitchenIds: string[]) => Promise<number>;
+}
+
+function parsePct(raw: string): number {
+  const num = parseFloat(raw.replace(',', '.'));
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+}
+
+export function KoperasiOpsView({
+  monthKey,
+  kitchens,
+  incomeByKitchen,
+  opsTotalByKitchen,
+  netByKitchen,
+  opsRows,
+  totalIncome,
+  totalOps,
+  totalNetAvailable,
+  onSaveOpsCell,
+  onAddOpsItem,
+  onDeleteOpsItem,
+  onCopyPrevOps,
+}: KoperasiOpsViewProps) {
+  const [editingOps, setEditingOps] = useState<{ itemKey: string; kitchenId: string; value: string } | null>(null);
+  const [newOpsName, setNewOpsName] = useState('');
+  const [newOpsType, setNewOpsType] = useState<KoperasiCalcType>('percent');
+  const [newOpsDefault, setNewOpsDefault] = useState('');
+  const [addingOps, setAddingOps] = useState(false);
+  const [copyMsg, setCopyMsg] = useState('');
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+
+  const commitOpsEdit = async (row: KoperasiOpsRow, kitchen: Kitchen, rawValue: string) => {
+    const currentVal = row.byKitchen[kitchen.id]?.value ?? 0;
+    const nextVal = row.calcType === 'percent' ? parsePct(rawValue) : parseNumericInput(rawValue);
+    setEditingOps(null);
+    if (nextVal === currentVal) return;
+
+    await onSaveOpsCell(
+      monthKey,
+      kitchen.id,
+      row.itemKey,
+      row.name,
+      row.calcType,
+      nextVal,
+      row.sortOrder,
+      row.byKitchen[kitchen.id]?.note || '',
+    );
+  };
+
+  const handleAddOpsRow = async () => {
+    const trimmed = newOpsName.trim();
+    if (!trimmed) return;
+    setAddingOps(true);
+    try {
+      const defNum = newOpsType === 'percent' ? parsePct(newOpsDefault) : parseNumericInput(newOpsDefault);
+      await onAddOpsItem(
+        monthKey,
+        kitchens.map((k) => k.id),
+        trimmed,
+        newOpsType,
+        defNum,
+      );
+      setNewOpsName('');
+      setNewOpsDefault('');
+    } finally {
+      setAddingOps(false);
+    }
+  };
+
+  const handleCopyPrevOps = async () => {
+    setCopyMsg('Menyalin pos operasional...');
+    const count = await onCopyPrevOps(
+      monthKey,
+      kitchens.map((k) => k.id),
+    );
+    setCopyMsg(count > 0 ? `Berhasil menyiapkan ${count} sel operasional.` : 'Tidak ada data operasional bulan lalu.');
+    setTimeout(() => setCopyMsg(''), 4000);
+  };
+
+  const handleExportOpsCsv = () => {
+    const header = ['POS OPERASIONAL', 'TIPE', ...kitchens.map((k) => `${k.name} (RP)`), 'TOTAL'];
+    const incomeRow = [
+      'PEMASUKAN KOPERASI',
+      'Pemasukan',
+      ...kitchens.map((k) => incomeByKitchen[k.id]?.amountTotal ?? 0),
+      totalIncome,
+    ];
+    const body = opsRows.map((r) => [
+      r.name,
+      r.calcType === 'percent' ? 'Persen' : 'Tetap',
+      ...kitchens.map((k) => r.byKitchen[k.id]?.computedAmount ?? 0),
+      r.totalAmount,
+    ]);
+    const totOpsRow = ['TOTAL OPERASIONAL', '', ...kitchens.map((k) => opsTotalByKitchen[k.id] ?? 0), totalOps];
+    const sisaRow = ['SISA PENDAPATAN', '', ...kitchens.map((k) => netByKitchen[k.id] ?? 0), totalNetAvailable];
+    downloadCsv(`KOPERASI_OPERASIONAL_${monthKey}.csv`, [header, incomeRow, ...body, totOpsRow, sisaRow]);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#0F172A]">
+            Operasional dari Pendapatan Koperasi — {formatMonthLabel(monthKey)}
+          </h2>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Klik angka untuk mengubah persentase (%) atau nominal tetap (Rp). Sisa pendapatan otomatis diteruskan ke Sharing Mitra.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => void handleCopyPrevOps()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            {opsRows.length === 0 ? 'Muat Template Ops' : 'Salin Bulan Lalu'}
+          </button>
+
+          <button
+            onClick={handleExportOpsCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      {copyMsg && (
+        <div className="px-4 py-2.5 rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-medium text-[#4338CA]">
+          {copyMsg}
+        </div>
+      )}
+
+      {/* Main Operational Deductions Table */}
+      <div className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border-collapse min-w-[780px]">
+            <thead>
+              <tr className="border-b border-[#CBD5E1] text-xs font-semibold text-[#334155]">
+                <th className="text-left px-5 py-3 bg-[#F1F5FA]">Pos Operasional</th>
+                <th className="text-center px-3 py-3 bg-[#F1F5FA] w-[96px]">Tipe</th>
+                {kitchens.map((k, idx) => {
+                  const t = getKitchenTheme(k, idx);
+                  return (
+                    <th
+                      key={k.id}
+                      className="text-right px-3 py-3 whitespace-nowrap"
+                      style={{ backgroundColor: t.headerBg, color: t.text }}
+                    >
+                      {k.name}
+                    </th>
+                  );
+                })}
+                <th className="text-right px-4 py-3 bg-[#E0E7FF] text-[#3730A3] whitespace-nowrap">TOTAL</th>
+                <th className="text-right px-4 py-3 bg-[#F1F5FA] w-[76px]">Hapus</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1F5]">
+              <tr className="bg-[#EEF2FF]/60 font-semibold text-xs">
+                <td className="px-5 py-3 text-[#3730A3]" colSpan={2}>
+                  PEMASUKAN KOPERASI (DASAR %)
+                </td>
+                {kitchens.map((k) => (
+                  <td key={k.id} className="px-3 py-3 text-right num text-[#0F172A] whitespace-nowrap">
+                    {formatRp(incomeByKitchen[k.id]?.amountTotal ?? 0, false)}
+                  </td>
+                ))}
+                <td className="px-4 py-3 text-right num text-[#3730A3] whitespace-nowrap">
+                  {formatRp(totalIncome, false)}
+                </td>
+                <td />
+              </tr>
+
+              {opsRows.length === 0 ? (
+                <tr>
+                  <td colSpan={kitchens.length + 4} className="px-5 py-8 text-center text-xs text-[#64748B]">
+                    Belum ada pos operasional bulan ini. Klik &ldquo;Muat Template Ops&rdquo; atau tambahkan baris di bawah.
+                  </td>
+                </tr>
+              ) : (
+                opsRows.map((row) => (
+                  <tr key={row.itemKey} className="hover:bg-[#F8FAFC]">
+                    <td className="px-5 py-2.5 font-medium text-[#0F172A]">{row.name}</td>
+                    <td className="px-3 py-2.5 text-center">
+                      <span
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded ${
+                          row.calcType === 'percent'
+                            ? 'bg-[#E0F2FE] text-[#0369A1]'
+                            : 'bg-[#F1F5F9] text-[#475569]'
+                        }`}
+                      >
+                        {row.calcType === 'percent' ? '%' : 'Rp Tetap'}
+                      </span>
+                    </td>
+                    {kitchens.map((k, kIdx) => {
+                      const t = getKitchenTheme(k, kIdx);
+                      const cell = row.byKitchen[k.id];
+                      const isEditing = editingOps?.itemKey === row.itemKey && editingOps?.kitchenId === k.id;
+                      return (
+                        <td
+                          key={k.id}
+                          className="px-2 py-1.5 text-right border-l border-[#E2E6EC] w-[155px]"
+                          style={{ backgroundColor: t.cellTint }}
+                        >
+                          {isEditing ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              inputMode={row.calcType === 'percent' ? 'decimal' : 'numeric'}
+                              value={editingOps.value}
+                              onChange={(e) => {
+                                if (row.calcType === 'percent') {
+                                  setEditingOps({ ...editingOps, value: e.target.value });
+                                } else {
+                                  const n = parseNumericInput(e.target.value);
+                                  setEditingOps({
+                                    ...editingOps,
+                                    value: n > 0 ? formatRp(n, false) : '',
+                                  });
+                                }
+                              }}
+                              onBlur={() => void commitOpsEdit(row, k, editingOps.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void commitOpsEdit(row, k, editingOps.value);
+                                else if (e.key === 'Escape') setEditingOps(null);
+                              }}
+                              className="w-28 h-8 px-2 text-right num text-xs font-semibold bg-white border rounded focus:outline-none"
+                              style={{ borderColor: t.chart }}
+                            />
+                          ) : (
+                            <button
+                              onClick={() =>
+                                setEditingOps({
+                                  itemKey: row.itemKey,
+                                  kitchenId: k.id,
+                                  value:
+                                    row.calcType === 'percent'
+                                      ? String(cell?.value ?? 0)
+                                      : cell?.value
+                                        ? formatRp(cell.value, false)
+                                        : '',
+                                })
+                              }
+                              className="w-full px-2 py-1 text-right rounded hover:bg-white hover:border hover:border-[#CBD5E1] transition-colors cursor-text"
+                            >
+                              <span className="num text-xs font-semibold text-[#0F172A] block">
+                                {cell && cell.computedAmount > 0 ? formatRp(cell.computedAmount, false) : '—'}
+                              </span>
+                              {row.calcType === 'percent' && (
+                                <span className="num text-[11px] font-medium block" style={{ color: t.text }}>
+                                  {formatPercent(cell?.value ?? 0)}
+                                </span>
+                              )}
+                            </button>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-4 py-2.5 text-right num font-semibold text-[#0F172A] border-l border-[#CBD5E1] whitespace-nowrap">
+                      {row.totalAmount > 0 ? formatRp(row.totalAmount, false) : '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      {confirmDeleteKey === row.itemKey ? (
+                        <div className="inline-flex items-center gap-1.5 text-[11px]">
+                          <button
+                            onClick={async () => {
+                              await onDeleteOpsItem(row.itemKey);
+                              setConfirmDeleteKey(null);
+                            }}
+                            className="text-[#BE123C] font-semibold hover:underline cursor-pointer"
+                          >
+                            Ya
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteKey(null)}
+                            className="text-[#64748B] hover:underline cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteKey(row.itemKey)}
+                          className="p-1 text-[#94A3B8] hover:text-[#BE123C] rounded cursor-pointer"
+                          aria-label={`Hapus ${row.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#FFF1F2] border-t border-[#FECDD3] font-semibold text-[#9F1239]">
+                <td className="px-5 py-3" colSpan={2}>
+                  TOTAL OPERASIONAL
+                </td>
+                {kitchens.map((k) => (
+                  <td key={k.id} className="px-3 py-3 text-right num whitespace-nowrap">
+                    {formatRp(opsTotalByKitchen[k.id] ?? 0, false)}
+                  </td>
+                ))}
+                <td className="px-4 py-3 text-right num whitespace-nowrap">{formatRp(totalOps, false)}</td>
+                <td />
+              </tr>
+              <tr className="bg-[#CCFBF1] border-t-2 border-[#5EEAD4] font-bold text-[#0F172A]">
+                <td className="px-5 py-3.5 text-[#0F766E]" colSpan={2}>
+                  SISA PEND. (SIAP SHARING MITRA)
+                </td>
+                {kitchens.map((k) => (
+                  <td key={k.id} className="px-3 py-3.5 text-right num text-[#0F766E] whitespace-nowrap">
+                    {formatRp(netByKitchen[k.id] ?? 0, false)}
+                  </td>
+                ))}
+                <td className="px-4 py-3.5 text-right num text-[#0F766E] whitespace-nowrap">
+                  {formatRp(totalNetAvailable, false)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* Add New Operational Item Row */}
+        <div className="px-5 py-4 bg-[#F8FAFC] border-t border-[#E2E6EC] flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-[#334155]">Tambah Pos Operasional:</span>
+          <input
+            type="text"
+            value={newOpsName}
+            onChange={(e) => setNewOpsName(e.target.value)}
+            placeholder="Contoh: Biaya Listrik / Gas"
+            maxLength={80}
+            className="h-9 w-56 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+          />
+          <select
+            value={newOpsType}
+            onChange={(e) => setNewOpsType(e.target.value as KoperasiCalcType)}
+            className="h-9 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+          >
+            <option value="percent">Persentase (%)</option>
+            <option value="fixed">Nominal Tetap (Rp)</option>
+          </select>
+          <input
+            type="text"
+            inputMode={newOpsType === 'percent' ? 'decimal' : 'numeric'}
+            value={newOpsDefault}
+            onChange={(e) => setNewOpsDefault(e.target.value)}
+            placeholder={newOpsType === 'percent' ? 'Contoh: 5' : 'Contoh: 500000'}
+            className="h-9 w-36 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+          />
+          <button
+            onClick={() => void handleAddOpsRow()}
+            disabled={!newOpsName.trim() || addingOps}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {addingOps ? 'Menyimpan...' : 'Tambah Pos'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

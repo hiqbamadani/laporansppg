@@ -24,7 +24,7 @@ import type {
   TransferLog,
 } from '../types/sppg';
 import { clampStr, LIMITS, sanitizeId } from '../types/sppg';
-import { shiftMonth } from '../lib/format';
+import { getDaysInMonth, shiftMonth } from '../lib/format';
 import {
   createKoperasiAllocationsForMonth,
   createKoperasiOpsForMonth,
@@ -203,6 +203,114 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
       }
     },
     [uid, incomes],
+  );
+
+  const saveMonthlyIncome = useCallback(
+    async (targetMonthKey: string, kitchenId: string, amount: number, note = '') => {
+      if (!uid) return;
+      const cleanAmt = Math.max(0, Math.min(LIMITS.AMOUNT_MAX, Math.round(amount)));
+      const cleanNote = clampStr(note, LIMITS.DAILY_NOTE_MAX);
+      const matches = incomes.filter((e) => e.monthKey === targetMonthKey && e.kitchenId === kitchenId);
+      const monthDays = getDaysInMonth(targetMonthKey);
+      const defaultDate = monthDays[monthDays.length - 1] || `${targetMonthKey}-28`;
+      const path = `users/${uid}/koperasiIncomes`;
+
+      try {
+        if (cleanAmt === 0 && !cleanNote) {
+          if (matches.length === 0) return;
+          const batch = writeBatch(db);
+          for (const m of matches) {
+            batch.delete(doc(db, 'users', uid, 'koperasiIncomes', m.id));
+          }
+          await batch.commit();
+          return;
+        }
+
+        if (matches.length === 1) {
+          await updateDoc(doc(db, 'users', uid, 'koperasiIncomes', matches[0].id), {
+            amount: cleanAmt,
+            note: cleanNote,
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+
+        const primaryId = `${defaultDate}_${kitchenId}`;
+        const primaryExists = matches.some((m) => m.id === primaryId);
+        const batch = writeBatch(db);
+        for (const m of matches) {
+          if (m.id !== primaryId) {
+            batch.delete(doc(db, 'users', uid, 'koperasiIncomes', m.id));
+          }
+        }
+        if (primaryExists) {
+          batch.update(doc(db, 'users', uid, 'koperasiIncomes', primaryId), {
+            amount: cleanAmt,
+            note: cleanNote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(doc(db, 'users', uid, 'koperasiIncomes', primaryId), {
+            ownerId: uid,
+            monthKey: targetMonthKey,
+            date: defaultDate,
+            kitchenId,
+            amount: cleanAmt,
+            note: cleanNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [uid, incomes],
+  );
+
+  const copyIncomeFromPreviousMonth = useCallback(
+    async (targetMonthKey: string): Promise<number> => {
+      if (!uid) return 0;
+      const prevMonth = shiftMonth(targetMonthKey, -1);
+      const path = `users/${uid}/koperasiIncomes`;
+      try {
+        const snap = await getDocs(
+          query(collection(db, path), where('ownerId', '==', uid), where('monthKey', '==', prevMonth), limit(200)),
+        );
+        if (snap.empty) return 0;
+        const totals = new Map<string, number>();
+        for (const d of snap.docs) {
+          const item = d.data() as Omit<KoperasiIncome, 'id'>;
+          totals.set(item.kitchenId, (totals.get(item.kitchenId) ?? 0) + (item.amount || 0));
+        }
+        const monthDays = getDaysInMonth(targetMonthKey);
+        const defaultDate = monthDays[monthDays.length - 1] || `${targetMonthKey}-28`;
+        const batch = writeBatch(db);
+        let count = 0;
+        totals.forEach((amount, kitchenId) => {
+          if (amount <= 0) return;
+          const entryId = `${defaultDate}_${kitchenId}`;
+          batch.set(doc(db, 'users', uid, 'koperasiIncomes', entryId), {
+            ownerId: uid,
+            monthKey: targetMonthKey,
+            date: defaultDate,
+            kitchenId,
+            amount: Math.max(0, Math.min(LIMITS.AMOUNT_MAX, Math.round(amount))),
+            note: `Disalin dari ${prevMonth}`,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          count += 1;
+        });
+        if (count > 0) await batch.commit();
+        return count;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+        return 0;
+      }
+    },
+    [uid],
   );
 
   const saveOpsCell = useCallback(
@@ -603,6 +711,8 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     loadError,
     retryLoad,
     saveIncome,
+    saveMonthlyIncome,
+    copyIncomeFromPreviousMonth,
     saveOpsCell,
     addOpsItemRow,
     deleteOpsItemRow,

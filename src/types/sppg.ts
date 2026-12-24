@@ -8,7 +8,8 @@ export type NavTab =
   | 'transfers'
   | 'settings'
   | 'koperasi_overview'
-  | 'koperasi_daily'
+  | 'koperasi_income'
+  | 'koperasi_ops'
   | 'koperasi_transfers'
   | 'koperasi_settings';
 

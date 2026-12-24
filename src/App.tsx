@@ -32,7 +32,8 @@ import { SettingsView } from './components/SettingsView';
 import { TransferModal } from './components/TransferModal';
 import { KoperasiEmptySetup } from './components/KoperasiEmptySetup';
 import { KoperasiOverviewView } from './components/KoperasiOverviewView';
-import { KoperasiDailyView } from './components/KoperasiDailyView';
+import { KoperasiIncomeView } from './components/KoperasiIncomeView';
+import { KoperasiOpsView } from './components/KoperasiOpsView';
 
 type NavItemDef = {
   id: NavTab;
@@ -82,11 +83,18 @@ const KOPERASI_NAV_ITEMS: NavItemDef[] = [
     iconColor: 'text-[#4F46E5]',
   },
   {
-    id: 'koperasi_daily',
-    label: 'Pendapatan Harian',
+    id: 'koperasi_income',
+    label: 'Pemasukan Bulan',
+    icon: Table2,
+    activeClass: 'bg-[#DBEAFE] text-[#1D4ED8] border border-[#93C5FD] shadow-xs',
+    iconColor: 'text-[#2563EB]',
+  },
+  {
+    id: 'koperasi_ops',
+    label: 'Operasional',
     icon: ReceiptText,
-    activeClass: 'bg-[#FCE7F3] text-[#BE185D] border border-[#F9A8D4] shadow-xs',
-    iconColor: 'text-[#DB2777]',
+    activeClass: 'bg-[#FFE4E6] text-[#BE123C] border border-[#FDA4AF] shadow-xs',
+    iconColor: 'text-[#E11D48]',
   },
   {
     id: 'koperasi_transfers',
@@ -110,7 +118,8 @@ const PAGE_TITLES: Record<NavTab, string> = {
   transfers: 'Jadwal & Riwayat Transfer',
   settings: 'Penerima & Persentase',
   koperasi_overview: 'Koperasi · Ringkasan Bulanan',
-  koperasi_daily: 'Koperasi · Pendapatan & Operasional',
+  koperasi_income: 'Koperasi · Pemasukan Bulan',
+  koperasi_ops: 'Koperasi · Operasional',
   koperasi_transfers: 'Koperasi · Jadwal & Transfer',
   koperasi_settings: 'Koperasi · Mitra & Persentase Sharing',
 };
@@ -122,7 +131,6 @@ function AppShell() {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [koperasiVisited, setKoperasiVisited] = useState(false);
-  const [koperasiDailySubTab, setKoperasiDailySubTab] = useState<'income' | 'ops'>('income');
 
   // Transfer modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -555,20 +563,33 @@ function AppShell() {
                         onQuickTransfer={(recId, type) =>
                           openTransferModal({ domain: 'koperasi', recipientId: recId, entryType: type })
                         }
-                        onGoToDaily={(sub) => {
-                          setKoperasiDailySubTab(sub ?? 'income');
-                          setActiveTab('koperasi_daily');
-                        }}
+                        onGoToIncome={() => setActiveTab('koperasi_income')}
+                        onGoToOps={() => setActiveTab('koperasi_ops')}
                         onGoToSettings={() => setActiveTab('koperasi_settings')}
                       />
                     )}
 
-                    {activeTab === 'koperasi_daily' && (
-                      <KoperasiDailyView
-                        key={koperasiDailySubTab}
+                    {activeTab === 'koperasi_income' && (
+                      <KoperasiIncomeView
                         monthKey={monthKey}
                         kitchens={data.kitchens}
                         incomes={koperasi.incomes}
+                        incomeByKitchen={koperasiSummary.incomeByKitchen}
+                        opsTotalByKitchen={koperasiSummary.opsTotalByKitchen}
+                        netByKitchen={koperasiSummary.netByKitchen}
+                        totalIncome={koperasiSummary.totalIncome}
+                        totalOps={koperasiSummary.totalOps}
+                        totalNetAvailable={koperasiSummary.totalNetAvailable}
+                        onSaveMonthlyIncome={koperasi.saveMonthlyIncome}
+                        onCopyPrevIncome={koperasi.copyIncomeFromPreviousMonth}
+                        onGoToOps={() => setActiveTab('koperasi_ops')}
+                      />
+                    )}
+
+                    {activeTab === 'koperasi_ops' && (
+                      <KoperasiOpsView
+                        monthKey={monthKey}
+                        kitchens={data.kitchens}
                         incomeByKitchen={koperasiSummary.incomeByKitchen}
                         opsTotalByKitchen={koperasiSummary.opsTotalByKitchen}
                         netByKitchen={koperasiSummary.netByKitchen}
@@ -576,8 +597,6 @@ function AppShell() {
                         totalIncome={koperasiSummary.totalIncome}
                         totalOps={koperasiSummary.totalOps}
                         totalNetAvailable={koperasiSummary.totalNetAvailable}
-                        initialSubTab={koperasiDailySubTab}
-                        onSaveIncome={koperasi.saveIncome}
                         onSaveOpsCell={koperasi.saveOpsCell}
                         onAddOpsItem={koperasi.addOpsItemRow}
                         onDeleteOpsItem={koperasi.deleteOpsItemRow}
