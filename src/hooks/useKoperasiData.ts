@@ -393,12 +393,14 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
       name: string,
       calcType: KoperasiCalcType,
       defaultValue: number,
+      fixedItemKey?: string,
+      fixedSortOrder?: number,
     ) => {
       if (!uid) return;
       const cleanName = clampStr(name, LIMITS.NAME_MAX);
-      const itemKey = `${sanitizeId(cleanName)}_${Date.now().toString(36).slice(-4)}`;
+      const itemKey = fixedItemKey || `${sanitizeId(cleanName)}_${Date.now().toString(36).slice(-4)}`;
       const maxSort = opsEntries.reduce((m, o) => Math.max(m, o.sortOrder), -1);
-      const nextSort = maxSort + 1;
+      const nextSort = fixedSortOrder ?? maxSort + 1;
 
       await createKoperasiOpsForMonth(
         uid,

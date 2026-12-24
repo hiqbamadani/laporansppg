@@ -16,6 +16,7 @@ import {
   parseNumericInput,
 } from '../lib/format';
 import { getKitchenTheme } from '../lib/theme';
+import { DEFAULT_KOPERASI_OPS_ITEMS } from '../lib/koperasiSeed';
 import { KoperasiMaintenanceView } from './KoperasiMaintenanceView';
 
 interface KoperasiOpsViewProps {
@@ -47,6 +48,8 @@ interface KoperasiOpsViewProps {
     name: string,
     calcType: KoperasiCalcType,
     defaultValue: number,
+    fixedItemKey?: string,
+    fixedSortOrder?: number,
   ) => Promise<void>;
   onDeleteOpsItem: (itemKey: string) => Promise<void>;
   onCopyPrevOps: (monthKey: string, kitchenIds: string[]) => Promise<number>;
@@ -96,12 +99,35 @@ export function KoperasiOpsView({
 }: KoperasiOpsViewProps) {
   const [subTab, setSubTab] = useState<'ops' | 'maintenance'>('ops');
   const [editingOps, setEditingOps] = useState<{ itemKey: string; kitchenId: string; value: string } | null>(null);
-  const [newOpsName, setNewOpsName] = useState('');
+  const [selectedOpsKey, setSelectedOpsKey] = useState('');
   const [newOpsType, setNewOpsType] = useState<KoperasiCalcType>('percent');
   const [newOpsDefault, setNewOpsDefault] = useState('');
   const [addingOps, setAddingOps] = useState(false);
   const [copyMsg, setCopyMsg] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+
+  const availableOpsItems = DEFAULT_KOPERASI_OPS_ITEMS.filter(
+    (item) => !opsRows.some((r) => r.itemKey === item.itemKey || r.name.toLowerCase() === item.name.toLowerCase()),
+  );
+  const activeOpsKey =
+    availableOpsItems.find((i) => i.itemKey === selectedOpsKey)?.itemKey ??
+    availableOpsItems[0]?.itemKey ??
+    '';
+  const activeOpsMeta = DEFAULT_KOPERASI_OPS_ITEMS.find((i) => i.itemKey === activeOpsKey);
+
+  const handleSelectOpsPreset = (itemKey: string) => {
+    setSelectedOpsKey(itemKey);
+    const preset = DEFAULT_KOPERASI_OPS_ITEMS.find((i) => i.itemKey === itemKey);
+    if (!preset) return;
+    setNewOpsType(preset.calcType);
+    setNewOpsDefault(
+      preset.defaultValue > 0
+        ? preset.calcType === 'percent'
+          ? String(preset.defaultValue)
+          : formatRp(preset.defaultValue, false)
+        : '',
+    );
+  };
 
   const commitOpsEdit = async (row: KoperasiOpsRow, kitchen: Kitchen, rawValue: string) => {
     const currentVal = row.byKitchen[kitchen.id]?.value ?? 0;
@@ -122,19 +148,26 @@ export function KoperasiOpsView({
   };
 
   const handleAddOpsRow = async () => {
-    const trimmed = newOpsName.trim();
-    if (!trimmed) return;
+    if (!activeOpsMeta) return;
     setAddingOps(true);
     try {
-      const defNum = newOpsType === 'percent' ? parsePct(newOpsDefault) : parseNumericInput(newOpsDefault);
+      const effectiveType = activeOpsMeta.calcType;
+      const effectiveDefault =
+        newOpsDefault.trim() !== ''
+          ? effectiveType === 'percent'
+            ? parsePct(newOpsDefault)
+            : parseNumericInput(newOpsDefault)
+          : activeOpsMeta.defaultValue;
       await onAddOpsItem(
         monthKey,
         kitchens.map((k) => k.id),
-        trimmed,
-        newOpsType,
-        defNum,
+        activeOpsMeta.name,
+        effectiveType,
+        effectiveDefault,
+        activeOpsMeta.itemKey,
+        activeOpsMeta.sortOrder,
       );
-      setNewOpsName('');
+      setSelectedOpsKey('');
       setNewOpsDefault('');
     } finally {
       setAddingOps(false);
@@ -474,41 +507,57 @@ export function KoperasiOpsView({
           </table>
         </div>
 
-        {/* Add New Operational Item Row */}
+        {/* Add Fixed Operational Item Row */}
         <div className="px-5 py-4 bg-[#F8FAFC] border-t border-[#E2E6EC] flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-semibold text-[#334155]">Tambah Pos Operasional:</span>
-          <input
-            type="text"
-            value={newOpsName}
-            onChange={(e) => setNewOpsName(e.target.value)}
-            placeholder="Contoh: Biaya Listrik / Gas"
-            maxLength={80}
-            className="h-9 w-56 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
-          />
-          <select
-            value={newOpsType}
-            onChange={(e) => setNewOpsType(e.target.value as KoperasiCalcType)}
-            className="h-9 px-3 text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
-          >
-            <option value="percent">Persentase (%)</option>
-            <option value="fixed">Nominal Tetap (Rp)</option>
-          </select>
-          <input
-            type="text"
-            inputMode={newOpsType === 'percent' ? 'decimal' : 'numeric'}
-            value={newOpsDefault}
-            onChange={(e) => setNewOpsDefault(e.target.value)}
-            placeholder={newOpsType === 'percent' ? 'Contoh: 5' : 'Contoh: 500000'}
-            className="h-9 w-36 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
-          />
-          <button
-            onClick={() => void handleAddOpsRow()}
-            disabled={!newOpsName.trim() || addingOps}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {addingOps ? 'Menyimpan...' : 'Tambah Pos'}
-          </button>
+          {availableOpsItems.length === 0 ? (
+            <span className="text-xs text-[#64748B]">
+              Semua 9 pos operasional standar sudah ditambahkan pada bulan ini.
+            </span>
+          ) : (
+            <>
+              <select
+                value={activeOpsKey}
+                onChange={(e) => handleSelectOpsPreset(e.target.value)}
+                className="h-9 min-w-[210px] px-3 text-xs font-medium text-[#0F172A] bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+              >
+                {availableOpsItems.map((item) => (
+                  <option key={item.itemKey} value={item.itemKey}>
+                    {item.name} ({item.calcType === 'percent' ? '%' : 'Rp Tetap'})
+                  </option>
+                ))}
+              </select>
+              <span
+                className={`inline-flex items-center h-9 px-3 text-xs font-medium rounded-lg border ${
+                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
+                    ? 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]'
+                    : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]'
+                }`}
+              >
+                {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'Persentase (%)' : 'Nominal Tetap (Rp)'}
+              </span>
+              <input
+                type="text"
+                inputMode={(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'decimal' : 'numeric'}
+                value={newOpsDefault}
+                onChange={(e) => setNewOpsDefault(e.target.value)}
+                placeholder={
+                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
+                    ? `Default: ${activeOpsMeta?.defaultValue ?? 0}%`
+                    : 'Contoh: 500000'
+                }
+                className="h-9 w-36 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+              />
+              <button
+                onClick={() => void handleAddOpsRow()}
+                disabled={!activeOpsMeta || addingOps}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {addingOps ? 'Menyimpan...' : 'Tambah Pos'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
