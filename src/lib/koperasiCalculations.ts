@@ -9,6 +9,20 @@ import type {
   TransferLog,
 } from '../types/sppg';
 
+export const KOPERASI_OPS_INCENTIVE_DEFS: {
+  id: string;
+  name: string;
+  roleLabel: string;
+  sortOrder: number;
+}[] = [
+  { id: 'insentif_ka_sppg', name: 'Insentif KA SPPG', roleLabel: 'Insentif Operasional', sortOrder: 101 },
+  { id: 'insentif_ag', name: 'Insentif AG', roleLabel: 'Insentif Operasional', sortOrder: 102 },
+  { id: 'insentif_ak', name: 'Insentif AK', roleLabel: 'Insentif Operasional', sortOrder: 103 },
+  { id: 'insentif_aslap', name: 'Insentif Aslap', roleLabel: 'Insentif Operasional', sortOrder: 104 },
+];
+
+export const KOPERASI_OPS_INCENTIVE_KEYS = new Set(KOPERASI_OPS_INCENTIVE_DEFS.map((d) => d.id));
+
 export interface KoperasiOpsRow {
   itemKey: string;
   name: string;
@@ -47,6 +61,14 @@ export function computeKoperasiSummary(
   totalTransferred: number;
   totalRemaining: number;
   recipientSummaries: RecipientSummary[];
+  opsIncentiveRecipients: Recipient[];
+  opsIncentiveSummaries: RecipientSummary[];
+  opsIncentiveTotals: {
+    totalBase: number;
+    totalNetEntitlement: number;
+    totalTransferred: number;
+    totalRemaining: number;
+  };
   allocationsByKitchen: Record<string, Allocation[]>;
   percentageTotalByKitchen: Record<string, number>;
 } {
@@ -218,45 +240,139 @@ export function computeKoperasiSummary(
     }
   }
 
-  let totalNetEntitlement = 0;
-  let totalTransferred = 0;
-  let totalRemaining = 0;
+  const finalizeSummaries = (map: Map<string, RecipientSummary>) => {
+    let sumBase = 0;
+    let sumNet = 0;
+    let sumTf = 0;
+    let sumRem = 0;
 
-  const recipientSummaries = Array.from(summaryMap.values()).map((s) => {
-    for (const kId of Object.keys(s.byKitchen)) {
-      const part = s.byKitchen[kId];
-      part.remaining = part.share + part.adjustmentAdd - part.adjustmentSub - part.transferred;
-    }
-    const netEntitlement = s.baseEntitlement + s.adjustmentAdd - s.adjustmentSub;
-    const remaining = netEntitlement - s.transferred;
-    let status: RecipientSummary['status'] = 'kosong';
-    if (netEntitlement <= 0 && s.transferred <= 0) {
-      status = 'kosong';
-    } else if (remaining === 0 && netEntitlement > 0) {
-      status = 'lunas';
-    } else if (remaining < 0) {
-      status = 'lebih';
-    } else if (s.transferred > 0) {
-      status = 'sebagian';
-    } else {
-      status = 'belum';
-    }
+    const list = Array.from(map.values()).map((s) => {
+      for (const kId of Object.keys(s.byKitchen)) {
+        const part = s.byKitchen[kId];
+        part.remaining = part.share + part.adjustmentAdd - part.adjustmentSub - part.transferred;
+      }
+      const netEntitlement = s.baseEntitlement + s.adjustmentAdd - s.adjustmentSub;
+      const remaining = netEntitlement - s.transferred;
+      let status: RecipientSummary['status'] = 'kosong';
+      if (netEntitlement <= 0 && s.transferred <= 0) {
+        status = 'kosong';
+      } else if (remaining === 0 && netEntitlement > 0) {
+        status = 'lunas';
+      } else if (remaining < 0) {
+        status = 'lebih';
+      } else if (s.transferred > 0) {
+        status = 'sebagian';
+      } else {
+        status = 'belum';
+      }
 
-    totalNetEntitlement += netEntitlement;
-    totalTransferred += s.transferred;
-    totalRemaining += remaining;
+      sumBase += s.baseEntitlement;
+      sumNet += netEntitlement;
+      sumTf += s.transferred;
+      sumRem += remaining;
 
-    return {
-      ...s,
-      netEntitlement,
-      remaining,
-      status,
-    };
+      return {
+        ...s,
+        netEntitlement,
+        remaining,
+        status,
+      };
+    });
+
+    list.sort(
+      (a, b) => a.recipient.sortOrder - b.recipient.sortOrder || a.recipient.name.localeCompare(b.recipient.name),
+    );
+
+    return { list, sumBase, sumNet, sumTf, sumRem };
+  };
+
+  const partnerFinal = finalizeSummaries(summaryMap);
+
+  // 4. Operational Incentives transferable summaries (KA SPPG, AG, AK, Aslap)
+  const opsIncentiveRecipients: Recipient[] = KOPERASI_OPS_INCENTIVE_DEFS.map((def) => {
+    const matchedRow = opsRows.find((r) => r.itemKey === def.id);
+    const existingRec = recipients.find((r) => r.id === def.id);
+    return (
+      existingRec ?? {
+        id: def.id,
+        ownerId: '',
+        name: matchedRow?.name || def.name,
+        roleLabel: def.roleLabel,
+        bankName: '',
+        accountNumber: '',
+        accountHolder: '',
+        notes: 'Insentif dari Pendapatan Koperasi',
+        sortOrder: def.sortOrder,
+        isActive: true,
+      }
+    );
   });
 
-  recipientSummaries.sort(
-    (a, b) => a.recipient.sortOrder - b.recipient.sortOrder || a.recipient.name.localeCompare(b.recipient.name),
-  );
+  const opsSummaryMap = new Map<string, RecipientSummary>();
+  for (const r of opsIncentiveRecipients) {
+    const row = opsRows.find((o) => o.itemKey === r.id);
+    const byKitchen: RecipientSummary['byKitchen'] = {};
+    let baseEntitlement = 0;
+
+    for (const k of kitchens) {
+      const cell = row?.byKitchen[k.id];
+      const share = cell?.computedAmount ?? 0;
+      const pct = row?.calcType === 'percent' ? cell?.value ?? 0 : 0;
+      byKitchen[k.id] = {
+        percentage: pct,
+        share,
+        adjustmentAdd: 0,
+        adjustmentSub: 0,
+        transferred: 0,
+        remaining: share,
+      };
+      baseEntitlement += share;
+    }
+
+    opsSummaryMap.set(r.id, {
+      recipient: r,
+      byKitchen,
+      baseEntitlement,
+      adjustmentAdd: 0,
+      adjustmentSub: 0,
+      netEntitlement: baseEntitlement,
+      transferred: 0,
+      remaining: baseEntitlement,
+      transferCount: 0,
+      status: 'kosong',
+    });
+  }
+
+  for (const tx of transfers) {
+    const recSummary = opsSummaryMap.get(tx.recipientId);
+    if (!recSummary) continue;
+    const scopedKitchen =
+      tx.kitchenScope && tx.kitchenScope !== 'all' ? tx.kitchenScope : null;
+    if (scopedKitchen && !recSummary.byKitchen[scopedKitchen]) {
+      recSummary.byKitchen[scopedKitchen] = {
+        percentage: 0,
+        share: 0,
+        adjustmentAdd: 0,
+        adjustmentSub: 0,
+        transferred: 0,
+        remaining: 0,
+      };
+    }
+
+    if (tx.entryType === 'adjustment_add') {
+      recSummary.adjustmentAdd += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentAdd += tx.amount;
+    } else if (tx.entryType === 'adjustment_sub') {
+      recSummary.adjustmentSub += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentSub += tx.amount;
+    } else {
+      recSummary.transferred += tx.amount;
+      recSummary.transferCount += 1;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].transferred += tx.amount;
+    }
+  }
+
+  const opsFinal = finalizeSummaries(opsSummaryMap);
 
   return {
     incomeByKitchen,
@@ -267,10 +383,18 @@ export function computeKoperasiSummary(
     totalIncome,
     totalOps,
     totalNetAvailable,
-    totalNetEntitlement,
-    totalTransferred,
-    totalRemaining,
-    recipientSummaries,
+    totalNetEntitlement: partnerFinal.sumNet,
+    totalTransferred: partnerFinal.sumTf,
+    totalRemaining: partnerFinal.sumRem,
+    recipientSummaries: partnerFinal.list,
+    opsIncentiveRecipients,
+    opsIncentiveSummaries: opsFinal.list,
+    opsIncentiveTotals: {
+      totalBase: opsFinal.sumBase,
+      totalNetEntitlement: opsFinal.sumNet,
+      totalTransferred: opsFinal.sumTf,
+      totalRemaining: opsFinal.sumRem,
+    },
     allocationsByKitchen,
     percentageTotalByKitchen,
   };

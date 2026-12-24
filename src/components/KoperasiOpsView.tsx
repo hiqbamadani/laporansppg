@@ -6,8 +6,9 @@ import type {
   KoperasiMaintenance,
   MaintenanceCategory,
   RecipientSummary,
+  TransferEntryType,
 } from '../types/sppg';
-import type { KoperasiOpsRow } from '../lib/koperasiCalculations';
+import { KOPERASI_OPS_INCENTIVE_KEYS, type KoperasiOpsRow } from '../lib/koperasiCalculations';
 import {
   downloadCsv,
   formatMonthLabel,
@@ -30,8 +31,10 @@ interface KoperasiOpsViewProps {
   totalOps: number;
   totalNetAvailable: number;
   recipientSummaries: RecipientSummary[];
+  opsIncentiveSummaries: RecipientSummary[];
   percentageTotalByKitchen: Record<string, number>;
   maintenanceItems: KoperasiMaintenance[];
+  onQuickTransfer: (recipientId: string, entryType?: TransferEntryType) => void;
   onSaveOpsCell: (
     monthKey: string,
     kitchenId: string,
@@ -86,8 +89,10 @@ export function KoperasiOpsView({
   totalOps,
   totalNetAvailable,
   recipientSummaries,
+  opsIncentiveSummaries,
   percentageTotalByKitchen,
   maintenanceItems,
+  onQuickTransfer,
   onSaveOpsCell,
   onAddOpsItem,
   onDeleteOpsItem,
@@ -354,16 +359,55 @@ export function KoperasiOpsView({
                 opsRows.map((row) => (
                   <tr key={row.itemKey} className="hover:bg-[#F8FAFC]">
                     <td className="px-5 py-2.5 font-medium text-[#0F172A]">
-                      <span>{row.name}</span>
-                      {(row.itemKey === 'maintenance_sarpras' || row.itemKey === 'maintenance_gedung') && (
-                        <button
-                          type="button"
-                          onClick={() => setSubTab('maintenance')}
-                          className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] cursor-pointer"
-                        >
-                          Rincian
-                        </button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{row.name}</span>
+                        {(row.itemKey === 'maintenance_sarpras' || row.itemKey === 'maintenance_gedung') && (
+                          <button
+                            type="button"
+                            onClick={() => setSubTab('maintenance')}
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] cursor-pointer"
+                          >
+                            Rincian
+                          </button>
+                        )}
+                        {KOPERASI_OPS_INCENTIVE_KEYS.has(row.itemKey) && (() => {
+                          const incSum = opsIncentiveSummaries.find((s) => s.recipient.id === row.itemKey);
+                          const stLabel =
+                            incSum?.status === 'lunas'
+                              ? 'Lunas'
+                              : incSum?.status === 'sebagian'
+                                ? 'Sebagian'
+                                : incSum?.status === 'lebih'
+                                  ? 'Lebih'
+                                  : incSum?.status === 'belum'
+                                    ? 'Belum TF'
+                                    : null;
+                          const stClass =
+                            incSum?.status === 'lunas'
+                              ? 'bg-[#ECFDF5] text-[#047857]'
+                              : incSum?.status === 'sebagian'
+                                ? 'bg-[#FFFBEB] text-[#B45309]'
+                                : incSum?.status === 'lebih'
+                                  ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                                  : 'bg-[#FFF1F2] text-[#BE123C]';
+                          return (
+                            <>
+                              {stLabel && (
+                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${stClass}`}>
+                                  {stLabel}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onQuickTransfer(row.itemKey, 'transfer')}
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#0284C7] text-white hover:bg-[#0369A1] cursor-pointer whitespace-nowrap"
+                              >
+                                Catat TF
+                              </button>
+                            </>
+                          );
+                        })()}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <span

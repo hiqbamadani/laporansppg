@@ -191,6 +191,19 @@ function AppShell() {
     ],
   );
 
+  const koperasiTransferRecipients = useMemo(() => {
+    const seen = new Set(koperasi.recipients.map((r) => r.id));
+    return [
+      ...koperasi.recipients,
+      ...koperasiSummary.opsIncentiveRecipients.filter((r) => !seen.has(r.id)),
+    ];
+  }, [koperasi.recipients, koperasiSummary.opsIncentiveRecipients]);
+
+  const koperasiTransferSummaries = useMemo(
+    () => [...koperasiSummary.recipientSummaries, ...koperasiSummary.opsIncentiveSummaries],
+    [koperasiSummary.recipientSummaries, koperasiSummary.opsIncentiveSummaries],
+  );
+
   const openTransferModal = (opts?: {
     domain?: 'sppg' | 'koperasi';
     recipientId?: string;
@@ -560,6 +573,8 @@ function AppShell() {
                         totalNetEntitlement={koperasiSummary.totalNetEntitlement}
                         totalTransferred={koperasiSummary.totalTransferred}
                         recipientSummaries={koperasiSummary.recipientSummaries}
+                        opsIncentiveSummaries={koperasiSummary.opsIncentiveSummaries}
+                        opsIncentiveTotals={koperasiSummary.opsIncentiveTotals}
                         onQuickTransfer={(recId, type) =>
                           openTransferModal({ domain: 'koperasi', recipientId: recId, entryType: type })
                         }
@@ -598,8 +613,12 @@ function AppShell() {
                         totalOps={koperasiSummary.totalOps}
                         totalNetAvailable={koperasiSummary.totalNetAvailable}
                         recipientSummaries={koperasiSummary.recipientSummaries}
+                        opsIncentiveSummaries={koperasiSummary.opsIncentiveSummaries}
                         percentageTotalByKitchen={koperasiSummary.percentageTotalByKitchen}
                         maintenanceItems={koperasi.maintenanceItems}
+                        onQuickTransfer={(recId, type) =>
+                          openTransferModal({ domain: 'koperasi', recipientId: recId, entryType: type })
+                        }
                         onSaveOpsCell={koperasi.saveOpsCell}
                         onAddOpsItem={koperasi.addOpsItemRow}
                         onDeleteOpsItem={koperasi.deleteOpsItemRow}
@@ -615,7 +634,7 @@ function AppShell() {
                       <TransfersView
                         monthKey={monthKey}
                         kitchens={data.kitchens}
-                        recipients={koperasi.recipients}
+                        recipients={koperasiTransferRecipients}
                         transfers={koperasi.transfers}
                         onAdd={(type) => openTransferModal({ domain: 'koperasi', entryType: type })}
                         onEdit={(tx) => openTransferModal({ domain: 'koperasi', editing: tx })}
@@ -651,8 +670,8 @@ function AppShell() {
         open={modalOpen}
         monthKey={monthKey}
         kitchens={data.kitchens}
-        recipients={modalDomain === 'koperasi' ? koperasi.recipients : data.recipients}
-        summaries={modalDomain === 'koperasi' ? koperasiSummary.recipientSummaries : summary.recipientSummaries}
+        recipients={modalDomain === 'koperasi' ? koperasiTransferRecipients : data.recipients}
+        summaries={modalDomain === 'koperasi' ? koperasiTransferSummaries : summary.recipientSummaries}
         editing={editingTx}
         defaultRecipientId={defaultRecipientId}
         defaultEntryType={defaultEntryType}

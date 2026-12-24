@@ -39,6 +39,13 @@ interface KoperasiOverviewViewProps {
   totalNetEntitlement: number;
   totalTransferred: number;
   recipientSummaries: RecipientSummary[];
+  opsIncentiveSummaries: RecipientSummary[];
+  opsIncentiveTotals: {
+    totalBase: number;
+    totalNetEntitlement: number;
+    totalTransferred: number;
+    totalRemaining: number;
+  };
   onQuickTransfer: (recipientId: string, entryType?: TransferEntryType) => void;
   onGoToIncome: () => void;
   onGoToOps: () => void;
@@ -67,6 +74,8 @@ export function KoperasiOverviewView({
   totalNetEntitlement,
   totalTransferred,
   recipientSummaries,
+  opsIncentiveSummaries,
+  opsIncentiveTotals,
   onQuickTransfer,
   onGoToIncome,
   onGoToOps,
@@ -704,6 +713,165 @@ export function KoperasiOverviewView({
                 </td>
                 <td className="px-3 py-3.5 text-right num text-[#B45309] whitespace-nowrap">
                   {formatRp(totalNetEntitlement - totalTransferred, false)}
+                </td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Transfer Insentif Operasional (KA SPPG, AG, AK, Aslap) Table */}
+      <div className="bg-white border border-[#DCE3EE] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DCE3EE] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#0F172A]">
+              Detail Transfer Insentif Operasional (KA SPPG, AG, AK, Aslap)
+            </h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Dihitung dari persentase Pemasukan Koperasi dan dapat dicatat transfernya seperti Mitra Sharing
+            </p>
+          </div>
+          <button
+            onClick={onGoToOps}
+            className="text-xs font-semibold text-[#E11D48] hover:underline cursor-pointer whitespace-nowrap"
+          >
+            Ubah persentase di Operasional
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border-collapse min-w-[900px]">
+            <thead>
+              <tr className="border-b border-[#CBD5E1] text-xs font-semibold text-[#334155]">
+                <th className="text-left px-5 py-3 bg-[#F1F5FA]">Penerima Insentif</th>
+                {kitchens.map((k, idx) => {
+                  const t = kitchenThemeMap[k.id] ?? getKitchenTheme(k, idx);
+                  return (
+                    <th
+                      key={k.id}
+                      className="text-right px-3 py-3 whitespace-nowrap"
+                      style={{ backgroundColor: t.headerBg, color: t.text }}
+                    >
+                      {k.name}
+                    </th>
+                  );
+                })}
+                <th className="text-right px-3 py-3 whitespace-nowrap bg-[#F1F5FA]">Tambahan / Kurang</th>
+                <th className="text-right px-3 py-3 whitespace-nowrap bg-[#E0F2FE] text-[#0369A1]">Hak Bersih</th>
+                <th className="text-right px-3 py-3 whitespace-nowrap bg-[#D1FAE5] text-[#065F46]">Sudah Transfer</th>
+                <th className="text-right px-3 py-3 whitespace-nowrap bg-[#FEF3C7] text-[#92400E]">Sisa</th>
+                <th className="text-left px-3 py-3 whitespace-nowrap bg-[#F1F5FA]">Status</th>
+                <th className="text-right px-5 py-3 whitespace-nowrap bg-[#F1F5FA]">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1F5]">
+              {opsIncentiveSummaries.map((row) => {
+                const adjNet = row.adjustmentAdd - row.adjustmentSub;
+                const st = STATUS_META[row.status];
+                return (
+                  <tr key={row.recipient.id} className="hover:bg-[#F8FAFC] transition-colors">
+                    <td className="px-5 py-3">
+                      <p className="font-semibold text-[#0F172A] whitespace-nowrap">{row.recipient.name}</p>
+                      <p className="text-xs text-[#64748B] whitespace-nowrap">
+                        {row.recipient.bankName && row.recipient.accountNumber
+                          ? `${row.recipient.bankName} · ${row.recipient.accountNumber}`
+                          : 'Insentif Operasional Koperasi'}
+                      </p>
+                    </td>
+                    {kitchens.map((k, idx) => {
+                      const t = kitchenThemeMap[k.id] ?? getKitchenTheme(k, idx);
+                      const part = row.byKitchen[k.id];
+                      return (
+                        <td
+                          key={k.id}
+                          className="px-3 py-3 text-right whitespace-nowrap"
+                          style={{ backgroundColor: t.cellTint }}
+                        >
+                          {part && part.share > 0 ? (
+                            <div>
+                              <span className="num text-[#0F172A]">{formatRp(part.share, false)}</span>
+                              {part.percentage > 0 && (
+                                <p className="text-[11px] font-medium num" style={{ color: t.text }}>
+                                  {formatPercent(part.percentage)}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[#CBD5E1]">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
+                      {adjNet !== 0 ? (
+                        <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                          {adjNet > 0 ? '+' : ''}
+                          {formatRp(adjNet, false)}
+                        </span>
+                      ) : (
+                        <span className="text-[#CBD5E1]">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right num font-semibold text-[#0369A1] whitespace-nowrap bg-[#F0F9FF]/60">
+                      {formatRp(row.netEntitlement, false)}
+                    </td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap bg-[#F0FDF4]/60">
+                      <span className="num font-medium text-[#065F46]">{formatRp(row.transferred, false)}</span>
+                      {row.transferCount > 0 && (
+                        <p className="text-[11px] text-[#059669]">{row.transferCount}× transfer</p>
+                      )}
+                    </td>
+                    <td
+                      className={`px-3 py-3 text-right num font-semibold whitespace-nowrap bg-[#FFFBEB]/60 ${
+                        row.remaining > 0 ? 'text-[#B45309]' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {formatRp(row.remaining, false)}
+                    </td>
+                    <td className="px-3 py-3 text-left whitespace-nowrap">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded ${st.bgClass} ${st.colorClass}`}>
+                        {st.label}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => onQuickTransfer(row.recipient.id, 'transfer')}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Catat TF
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#E0F2FE] border-t-2 border-[#7DD3FC] text-sm font-semibold text-[#0F172A]">
+                <td className="px-5 py-3.5 text-[#0369A1]">SUB TOTAL</td>
+                {kitchens.map((k) => (
+                  <td key={k.id} className="px-3 py-3.5 text-right num whitespace-nowrap">
+                    {formatRp(
+                      opsIncentiveSummaries.reduce((acc, r) => acc + (r.byKitchen[k.id]?.share ?? 0), 0),
+                      false,
+                    )}
+                  </td>
+                ))}
+                <td className="px-3 py-3.5 text-right num whitespace-nowrap">
+                  {(() => {
+                    const netAdj = opsIncentiveTotals.totalNetEntitlement - opsIncentiveTotals.totalBase;
+                    if (netAdj === 0) return '—';
+                    return `${netAdj > 0 ? '+' : ''}${formatRp(netAdj, false)}`;
+                  })()}
+                </td>
+                <td className="px-3 py-3.5 text-right num text-[#0369A1] whitespace-nowrap">
+                  {formatRp(opsIncentiveTotals.totalNetEntitlement, false)}
+                </td>
+                <td className="px-3 py-3.5 text-right num text-[#047857] whitespace-nowrap">
+                  {formatRp(opsIncentiveTotals.totalTransferred, false)}
+                </td>
+                <td className="px-3 py-3.5 text-right num text-[#B45309] whitespace-nowrap">
+                  {formatRp(opsIncentiveTotals.totalRemaining, false)}
                 </td>
                 <td colSpan={2} />
               </tr>
