@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowUpRight, Copy, Download, Plus, Trash2 } from 'lucide-react';
-import type { Kitchen, KoperasiCalcType, RecipientSummary } from '../types/sppg';
+import { AlertTriangle, ArrowUpRight, Copy, Download, Plus, Trash2, Wrench } from 'lucide-react';
+import type {
+  Kitchen,
+  KoperasiCalcType,
+  KoperasiMaintenance,
+  MaintenanceCategory,
+  RecipientSummary,
+} from '../types/sppg';
 import type { KoperasiOpsRow } from '../lib/koperasiCalculations';
 import {
   downloadCsv,
@@ -10,6 +16,7 @@ import {
   parseNumericInput,
 } from '../lib/format';
 import { getKitchenTheme } from '../lib/theme';
+import { KoperasiMaintenanceView } from './KoperasiMaintenanceView';
 
 interface KoperasiOpsViewProps {
   monthKey: string;
@@ -23,6 +30,7 @@ interface KoperasiOpsViewProps {
   totalNetAvailable: number;
   recipientSummaries: RecipientSummary[];
   percentageTotalByKitchen: Record<string, number>;
+  maintenanceItems: KoperasiMaintenance[];
   onSaveOpsCell: (
     monthKey: string,
     kitchenId: string,
@@ -42,6 +50,19 @@ interface KoperasiOpsViewProps {
   ) => Promise<void>;
   onDeleteOpsItem: (itemKey: string) => Promise<void>;
   onCopyPrevOps: (monthKey: string, kitchenIds: string[]) => Promise<number>;
+  onSaveMaintenanceItem: (payload: {
+    id?: string;
+    monthKey: string;
+    kitchenId: string;
+    date: string;
+    category: MaintenanceCategory;
+    description: string;
+    qty: number;
+    unit: string;
+    unitPrice: number;
+  }) => Promise<void>;
+  onDeleteMaintenanceItem: (item: KoperasiMaintenance) => Promise<void>;
+  onLoadNov2026Maintenance: (kitchenIds: string[]) => Promise<number>;
   onGoToSettings: () => void;
 }
 
@@ -63,12 +84,17 @@ export function KoperasiOpsView({
   totalNetAvailable,
   recipientSummaries,
   percentageTotalByKitchen,
+  maintenanceItems,
   onSaveOpsCell,
   onAddOpsItem,
   onDeleteOpsItem,
   onCopyPrevOps,
+  onSaveMaintenanceItem,
+  onDeleteMaintenanceItem,
+  onLoadNov2026Maintenance,
   onGoToSettings,
 }: KoperasiOpsViewProps) {
+  const [subTab, setSubTab] = useState<'ops' | 'maintenance'>('ops');
   const [editingOps, setEditingOps] = useState<{ itemKey: string; kitchenId: string; value: string } | null>(null);
   const [newOpsName, setNewOpsName] = useState('');
   const [newOpsType, setNewOpsType] = useState<KoperasiCalcType>('percent');
@@ -174,41 +200,76 @@ export function KoperasiOpsView({
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
+      {/* Sub-tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-[#0F172A]">
-            Operasional dari Pendapatan Koperasi — {formatMonthLabel(monthKey)}
-          </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Klik angka untuk mengubah persentase (%) atau nominal tetap (Rp). Sisa pendapatan otomatis diteruskan ke Sharing Mitra.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E2E8F0] rounded-lg">
           <button
-            onClick={() => void handleCopyPrevOps()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            type="button"
+            onClick={() => setSubTab('ops')}
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'ops' ? 'bg-[#E11D48] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+            }`}
           >
-            <Copy className="w-3.5 h-3.5" />
-            {opsRows.length === 0 ? 'Muat Template Ops' : 'Salin Bulan Lalu'}
+            Operasional &amp; Sharing
           </button>
-
           <button
-            onClick={handleExportOpsCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            type="button"
+            onClick={() => setSubTab('maintenance')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'maintenance' ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
+            }`}
           >
-            <Download className="w-3.5 h-3.5" />
-            Ekspor CSV
+            <Wrench className="w-3.5 h-3.5" />
+            Maintenance Sarpras/Gedung ({maintenanceItems.length})
           </button>
         </div>
+
+        {subTab === 'ops' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => void handleCopyPrevOps()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              {opsRows.length === 0 ? 'Muat Template Ops' : 'Salin Bulan Lalu'}
+            </button>
+
+            <button
+              onClick={handleExportOpsCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#334155] bg-white border border-[#CBD5E1] hover:bg-[#F1F5FA] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Ekspor CSV
+            </button>
+          </div>
+        )}
       </div>
 
-      {copyMsg && (
-        <div className="px-4 py-2.5 rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-medium text-[#4338CA]">
-          {copyMsg}
-        </div>
-      )}
+      {subTab === 'maintenance' ? (
+        <KoperasiMaintenanceView
+          monthKey={monthKey}
+          kitchens={kitchens}
+          items={maintenanceItems}
+          onSaveItem={onSaveMaintenanceItem}
+          onDeleteItem={onDeleteMaintenanceItem}
+          onLoadNov2026={onLoadNov2026Maintenance}
+        />
+      ) : (
+        <>
+          <div>
+            <h2 className="text-sm font-semibold text-[#0F172A]">
+              Operasional dari Pendapatan Koperasi — {formatMonthLabel(monthKey)}
+            </h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Klik angka untuk mengubah persentase (%) atau nominal tetap (Rp). Pos Maintenance Sarpras &amp; Gedung otomatis mengikuti rincian di sub-tab <strong>Maintenance Sarpras/Gedung</strong>.
+            </p>
+          </div>
+
+          {copyMsg && (
+            <div className="px-4 py-2.5 rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-medium text-[#4338CA]">
+              {copyMsg}
+            </div>
+          )}
 
       {/* Main Operational Deductions Table */}
       <div className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
@@ -259,7 +320,18 @@ export function KoperasiOpsView({
               ) : (
                 opsRows.map((row) => (
                   <tr key={row.itemKey} className="hover:bg-[#F8FAFC]">
-                    <td className="px-5 py-2.5 font-medium text-[#0F172A]">{row.name}</td>
+                    <td className="px-5 py-2.5 font-medium text-[#0F172A]">
+                      <span>{row.name}</span>
+                      {(row.itemKey === 'maintenance_sarpras' || row.itemKey === 'maintenance_gedung') && (
+                        <button
+                          type="button"
+                          onClick={() => setSubTab('maintenance')}
+                          className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] cursor-pointer"
+                        >
+                          Rincian
+                        </button>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-center">
                       <span
                         className={`text-[11px] font-medium px-2 py-0.5 rounded ${
@@ -576,6 +648,8 @@ export function KoperasiOpsView({
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

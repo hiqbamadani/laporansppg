@@ -1,6 +1,6 @@
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import type { KoperasiCalcType } from '../types/sppg';
+import type { KoperasiCalcType, MaintenanceCategory } from '../types/sppg';
 
 export const DEFAULT_KOPERASI_RECIPIENTS = [
   { id: 'pak_hadi', name: 'PAK HADI', roleLabel: 'Pemegang Saham', sortOrder: 0 },
@@ -58,6 +58,42 @@ export const NOV_2026_KOPERASI_INCOME: { kitchenId: string; amount: number }[] =
   { kitchenId: 'pagu', amount: 28268323 },
   { kitchenId: 'ngasem', amount: 34734115 },
   { kitchenId: 'tugurejo', amount: 43934225 },
+];
+
+// Exact November '26 Perbaikan / Maintenance Sarpras & Gedung items from attached image
+// Sums match Operasional:
+//   PAGU:     Sarpras = 0,       Gedung = 13.509.500 (Total 13.509.500)
+//   NGASEM:   Sarpras = 350.000, Gedung = 8.000.000  (Total 8.350.000)
+//   TUGUREJO: Sarpras = 825.000, Gedung = 1.286.000  (Total 2.111.000)
+export const NOV_2026_KOPERASI_MAINTENANCE: {
+  id: string;
+  kitchenId: string;
+  date: string;
+  category: MaintenanceCategory;
+  description: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  total: number;
+  sortOrder: number;
+}[] = [
+  // PAGU (8 items -> Gedung 13.509.500)
+  { id: 'nov26_pagu_1', kitchenId: 'pagu', date: '2026-11-02', category: 'gedung', description: 'Pintu Ruang Cuci Ompreng', qty: 1, unit: 'paket', unitPrice: 1572000, total: 1572000, sortOrder: 0 },
+  { id: 'nov26_pagu_2', kitchenId: 'pagu', date: '', category: 'gedung', description: 'Instalasi Exhaust Fan (1 kabel 2x2,5) 1 Roll', qty: 1, unit: 'Roll', unitPrice: 1000000, total: 1000000, sortOrder: 1 },
+  { id: 'nov26_pagu_3', kitchenId: 'pagu', date: '2026-11-07', category: 'gedung', description: 'Kabel Listrik', qty: 1, unit: 'Roll', unitPrice: 1125000, total: 1125000, sortOrder: 2 },
+  { id: 'nov26_pagu_4', kitchenId: 'pagu', date: '2026-11-12', category: 'gedung', description: 'Partisi Sink', qty: 1, unit: 'paket', unitPrice: 300000, total: 300000, sortOrder: 3 },
+  { id: 'nov26_pagu_5', kitchenId: 'pagu', date: '2026-11-21', category: 'gedung', description: 'Perbaikan Bak Cuci Ompreng Bocor', qty: 1, unit: 'paket', unitPrice: 500000, total: 500000, sortOrder: 4 },
+  { id: 'nov26_pagu_6', kitchenId: 'pagu', date: '2026-11-23', category: 'gedung', description: 'Sedot IPAL Pagu', qty: 46, unit: 'garis', unitPrice: 60000, total: 2760000, sortOrder: 5 },
+  { id: 'nov26_pagu_7', kitchenId: 'pagu', date: '2026-11-26', category: 'gedung', description: 'Perbaikan Pipa Pagu Luar Bocor', qty: 1, unit: 'paket', unitPrice: 300000, total: 300000, sortOrder: 6 },
+  { id: 'nov26_pagu_8', kitchenId: 'pagu', date: '2026-11-28', category: 'gedung', description: 'Pemasangan Blower SPPG Pagu', qty: 1, unit: 'paket', unitPrice: 5952500, total: 5952500, sortOrder: 7 },
+  // NGASEM (2 items -> Sarpras 350.000, Gedung 8.000.000)
+  { id: 'nov26_ngasem_1', kitchenId: 'ngasem', date: '2026-11-01', category: 'sarpras', description: 'Service Printer Epson L3210 "limit eror"', qty: 1, unit: 'paket', unitPrice: 350000, total: 350000, sortOrder: 0 },
+  { id: 'nov26_ngasem_2', kitchenId: 'ngasem', date: '2026-11-08', category: 'gedung', description: 'Epoxy Ruang Pengolahan', qty: 1, unit: 'paket', unitPrice: 8000000, total: 8000000, sortOrder: 1 },
+  // TUGUREJO (4 items -> Gedung 1.286.000, Sarpras 825.000)
+  { id: 'nov26_tugurejo_1', kitchenId: 'tugurejo', date: '2026-11-05', category: 'gedung', description: 'Perbaikan Lantai Cuci Ompreng', qty: 1, unit: 'paket', unitPrice: 1286000, total: 1286000, sortOrder: 0 },
+  { id: 'nov26_tugurejo_2', kitchenId: 'tugurejo', date: '2026-11-12', category: 'sarpras', description: 'Perbaikan Las Keranjang Oven', qty: 1, unit: 'paket', unitPrice: 500000, total: 500000, sortOrder: 1 },
+  { id: 'nov26_tugurejo_3', kitchenId: 'tugurejo', date: '2026-11-16', category: 'sarpras', description: 'Perbaikan Kompor Pengolahan + Lem', qty: 2, unit: 'kompor', unitPrice: 87500, total: 175000, sortOrder: 2 },
+  { id: 'nov26_tugurejo_4', kitchenId: 'tugurejo', date: '2026-11-21', category: 'sarpras', description: 'Perbaikan Kompor Ompreng', qty: 2, unit: 'paket', unitPrice: 75000, total: 150000, sortOrder: 3 },
 ];
 
 type BatchOp = (batch: ReturnType<typeof writeBatch>) => void;
@@ -168,6 +204,27 @@ export async function initializeKoperasiWorkspace(
         });
       });
     }
+    // 5. Optional November 2026 itemized Maintenance Sarpras & Gedung
+    for (const item of NOV_2026_KOPERASI_MAINTENANCE) {
+      if (!targetKitchens.includes(item.kitchenId)) continue;
+      ops.push((batch) => {
+        batch.set(doc(db, 'users', uid, 'koperasiMaintenance', item.id), {
+          ownerId: uid,
+          monthKey: '2026-11',
+          date: item.date,
+          kitchenId: item.kitchenId,
+          category: item.category,
+          description: item.description,
+          qty: item.qty,
+          unit: item.unit,
+          unitPrice: item.unitPrice,
+          total: item.total,
+          sortOrder: item.sortOrder,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+    }
   }
 
   try {
@@ -230,5 +287,105 @@ export async function createKoperasiOpsForMonth(
     await commitInChunks(ops, 20);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}/koperasiOps`);
+  }
+}
+
+export async function seedNov2026MaintenanceItems(
+  uid: string,
+  kitchenIds: string[],
+  existingOpsIds: Set<string> = new Set(),
+): Promise<number> {
+  const targetKitchens = kitchenIds.length > 0 ? kitchenIds : ['pagu', 'ngasem', 'tugurejo'];
+  const filtered = NOV_2026_KOPERASI_MAINTENANCE.filter((it) => targetKitchens.includes(it.kitchenId));
+  const ops: BatchOp[] = filtered.map((item) => (batch) => {
+    batch.set(doc(db, 'users', uid, 'koperasiMaintenance', item.id), {
+      ownerId: uid,
+      monthKey: '2026-11',
+      date: item.date,
+      kitchenId: item.kitchenId,
+      category: item.category,
+      description: item.description,
+      qty: item.qty,
+      unit: item.unit,
+      unitPrice: item.unitPrice,
+      total: item.total,
+      sortOrder: item.sortOrder,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+
+  // Also ensure maintenance_sarpras and maintenance_gedung ops totals match
+  for (const kId of targetKitchens) {
+    const sarprasTotal = filtered
+      .filter((x) => x.kitchenId === kId && x.category === 'sarpras')
+      .reduce((sum, x) => sum + x.total, 0);
+    const gedungTotal = filtered
+      .filter((x) => x.kitchenId === kId && x.category === 'gedung')
+      .reduce((sum, x) => sum + x.total, 0);
+
+    const sarprasId = `2026-11_${kId}_maintenance_sarpras`;
+    ops.push((batch) => {
+      if (existingOpsIds.has(sarprasId)) {
+        batch.update(doc(db, 'users', uid, 'koperasiOps', sarprasId), {
+          name: 'Maintenance Sarpras',
+          calcType: 'fixed',
+          value: sarprasTotal,
+          note: 'Otomatis dari rincian Perbaikan',
+          sortOrder: 5,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(doc(db, 'users', uid, 'koperasiOps', sarprasId), {
+          ownerId: uid,
+          monthKey: '2026-11',
+          kitchenId: kId,
+          itemKey: 'maintenance_sarpras',
+          name: 'Maintenance Sarpras',
+          calcType: 'fixed',
+          value: sarprasTotal,
+          note: 'Otomatis dari rincian Perbaikan',
+          sortOrder: 5,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    const gedungId = `2026-11_${kId}_maintenance_gedung`;
+    ops.push((batch) => {
+      if (existingOpsIds.has(gedungId)) {
+        batch.update(doc(db, 'users', uid, 'koperasiOps', gedungId), {
+          name: 'Maintenance Gedung',
+          calcType: 'fixed',
+          value: gedungTotal,
+          note: 'Otomatis dari rincian Perbaikan',
+          sortOrder: 6,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(doc(db, 'users', uid, 'koperasiOps', gedungId), {
+          ownerId: uid,
+          monthKey: '2026-11',
+          kitchenId: kId,
+          itemKey: 'maintenance_gedung',
+          name: 'Maintenance Gedung',
+          calcType: 'fixed',
+          value: gedungTotal,
+          note: 'Otomatis dari rincian Perbaikan',
+          sortOrder: 6,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  try {
+    await commitInChunks(ops, 20);
+    return filtered.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/koperasiMaintenance`);
+    return 0;
   }
 }

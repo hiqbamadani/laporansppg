@@ -135,6 +135,22 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidKoperasiMaintenance(data, userId) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidMonthKey(data.monthKey)
+        && (data.date == '' || isValidDateStr(data.date))
+        && isValidId(data.kitchenId)
+        && data.category in ['sarpras', 'gedung']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && data.qty is number && data.qty >= 0 && data.qty <= 1000000
+        && data.unit is string && data.unit.size() <= 40
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000000000
+        && data.total is number && data.total >= 0 && data.total <= 100000000000
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- /users/{userId} ----
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwnerPath(userId);
@@ -411,6 +427,32 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(transferId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiMaintenance/{itemId} ----
+      match /koperasiMaintenance/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(itemId)
+          && isOwnerPath(userId)
+          && isValidKoperasiMaintenance(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'date', 'kitchenId', 'category', 'description', 'qty', 'unit', 'unitPrice', 'total', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'date', 'kitchenId', 'category', 'description', 'qty', 'unit', 'unitPrice', 'total', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(itemId)
+          && isOwnerPath(userId)
+          && isValidKoperasiMaintenance(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().kitchenId == existing().kitchenId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'category', 'description', 'qty', 'unit', 'unitPrice', 'total', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwnerPath(userId);
       }
     }
   }

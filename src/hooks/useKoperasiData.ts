@@ -18,7 +18,9 @@ import type {
   Allocation,
   KoperasiCalcType,
   KoperasiIncome,
+  KoperasiMaintenance,
   KoperasiOps,
+  MaintenanceCategory,
   Recipient,
   TransferEntryType,
   TransferLog,
@@ -29,6 +31,7 @@ import {
   createKoperasiAllocationsForMonth,
   createKoperasiOpsForMonth,
   DEFAULT_KOPERASI_OPS_ITEMS,
+  seedNov2026MaintenanceItems,
 } from '../lib/koperasiSeed';
 
 export function useKoperasiData(uid: string | undefined, monthKey: string, enabled: boolean) {
@@ -36,6 +39,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [incomes, setIncomes] = useState<KoperasiIncome[]>([]);
   const [opsEntries, setOpsEntries] = useState<KoperasiOps[]>([]);
+  const [maintenanceItems, setMaintenanceItems] = useState<KoperasiMaintenance[]>([]);
   const [transfers, setTransfers] = useState<TransferLog[]>([]);
   const [hasLoadedBase, setHasLoadedBase] = useState(false);
   const [loadingMonth, setLoadingMonth] = useState(false);
@@ -83,10 +87,11 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
 
     let gotInc = false;
     let gotOps = false;
+    let gotMaint = false;
     let gotA = false;
     let gotT = false;
     const markDone = () => {
-      if (gotInc && gotOps && gotA && gotT) setLoadingMonth(false);
+      if (gotInc && gotOps && gotMaint && gotA && gotT) setLoadingMonth(false);
     };
 
     const incPath = `users/${uid}/koperasiIncomes`;
@@ -112,6 +117,20 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
         markDone();
       },
       (error) => captureError(error, OperationType.LIST, opsPath),
+    );
+
+    const maintPath = `users/${uid}/koperasiMaintenance`;
+    const unsubMaint = onSnapshot(
+      query(collection(db, maintPath), where('ownerId', '==', uid), where('monthKey', '==', monthKey), limit(300)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<KoperasiMaintenance, 'id'>) }))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.date.localeCompare(b.date));
+        setMaintenanceItems(list);
+        gotMaint = true;
+        markDone();
+      },
+      (error) => captureError(error, OperationType.LIST, maintPath),
     );
 
     const allocPath = `users/${uid}/koperasiAllocations`;
@@ -145,6 +164,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     return () => {
       unsubInc();
       unsubOps();
+      unsubMaint();
       unsubA();
       unsubT();
     };
@@ -157,6 +177,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
       setAllocations([]);
       setIncomes([]);
       setOpsEntries([]);
+      setMaintenanceItems([]);
       setTransfers([]);
       setHasLoadedBase(false);
       setLoadError(null);
@@ -462,6 +483,165 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     [uid],
   );
 
+  // Helper to sync both Maintenance Sarpras & Maintenance Gedung totals for a kitchen into koperasiOps
+  const appendOpsMaintenanceSync = useCallback(
+    (
+      batch: ReturnType<typeof writeBatch>,
+      targetMonthKey: string,
+      kitchenId: string,
+      nextKitchenItems: { category: MaintenanceCategory; total: number }[],
+    ) => {
+      if (!uid) return;
+      const sarprasTotal = Math.min(
+        LIMITS.AMOUNT_MAX,
+        Math.round(nextKitchenItems.filter((x) => x.category === 'sarpras').reduce((s, x) => s + x.total, 0)),
+      );
+      const gedungTotal = Math.min(
+        LIMITS.AMOUNT_MAX,
+        Math.round(nextKitchenItems.filter((x) => x.category === 'gedung').reduce((s, x) => s + x.total, 0)),
+      );
+
+      const syncOne = (itemKey: 'maintenance_sarpras' | 'maintenance_gedung', name: string, value: number, sortOrder: number) => {
+        const opsId = `${targetMonthKey}_${kitchenId}_${itemKey}`;
+        const existing = opsEntries.find((o) => o.id === opsId);
+        if (existing) {
+          batch.update(doc(db, 'users', uid, 'koperasiOps', opsId), {
+            name,
+            calcType: 'fixed',
+            value,
+            note: 'Otomatis dari rincian Perbaikan',
+            sortOrder,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(doc(db, 'users', uid, 'koperasiOps', opsId), {
+            ownerId: uid,
+            monthKey: targetMonthKey,
+            kitchenId,
+            itemKey,
+            name,
+            calcType: 'fixed',
+            value,
+            note: 'Otomatis dari rincian Perbaikan',
+            sortOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      };
+
+      syncOne('maintenance_sarpras', 'Maintenance Sarpras', sarprasTotal, 5);
+      syncOne('maintenance_gedung', 'Maintenance Gedung', gedungTotal, 6);
+    },
+    [uid, opsEntries],
+  );
+
+  const saveMaintenanceItem = useCallback(
+    async (payload: {
+      id?: string;
+      monthKey: string;
+      kitchenId: string;
+      date: string;
+      category: MaintenanceCategory;
+      description: string;
+      qty: number;
+      unit: string;
+      unitPrice: number;
+    }) => {
+      if (!uid) return;
+      const itemId = payload.id || `mnt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const cleanQty = Math.max(0, Math.min(LIMITS.PM_MAX, Number(payload.qty) || 0));
+      const cleanPrice = Math.max(0, Math.min(LIMITS.AMOUNT_MAX, Math.round(payload.unitPrice)));
+      const cleanTotal = Math.max(0, Math.min(LIMITS.AMOUNT_MAX, Math.round(cleanQty * cleanPrice)));
+      const cleanDesc = clampStr(payload.description, LIMITS.MAINTENANCE_DESC_MAX);
+      const cleanUnit = clampStr(payload.unit, LIMITS.MAINTENANCE_UNIT_MAX);
+      const cleanDate = payload.date && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(payload.date) ? payload.date : '';
+
+      const existingForKitchen = maintenanceItems.filter(
+        (m) => m.monthKey === payload.monthKey && m.kitchenId === payload.kitchenId,
+      );
+      const nextSort =
+        payload.id
+          ? existingForKitchen.find((m) => m.id === payload.id)?.sortOrder ?? existingForKitchen.length
+          : existingForKitchen.reduce((max, m) => Math.max(max, m.sortOrder), -1) + 1;
+
+      const nextKitchenItems = payload.id
+        ? existingForKitchen.map((m) =>
+            m.id === payload.id ? { category: payload.category, total: cleanTotal } : { category: m.category, total: m.total },
+          )
+        : [
+            ...existingForKitchen.map((m) => ({ category: m.category, total: m.total })),
+            { category: payload.category, total: cleanTotal },
+          ];
+
+      try {
+        const batch = writeBatch(db);
+        if (payload.id) {
+          batch.update(doc(db, 'users', uid, 'koperasiMaintenance', itemId), {
+            date: cleanDate,
+            category: payload.category,
+            description: cleanDesc,
+            qty: cleanQty,
+            unit: cleanUnit,
+            unitPrice: cleanPrice,
+            total: cleanTotal,
+            sortOrder: nextSort,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(doc(db, 'users', uid, 'koperasiMaintenance', itemId), {
+            ownerId: uid,
+            monthKey: payload.monthKey,
+            date: cleanDate,
+            kitchenId: payload.kitchenId,
+            category: payload.category,
+            description: cleanDesc,
+            qty: cleanQty,
+            unit: cleanUnit,
+            unitPrice: cleanPrice,
+            total: cleanTotal,
+            sortOrder: nextSort,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        appendOpsMaintenanceSync(batch, payload.monthKey, payload.kitchenId, nextKitchenItems);
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${uid}/koperasiMaintenance/${itemId}`);
+      }
+    },
+    [uid, maintenanceItems, appendOpsMaintenanceSync],
+  );
+
+  const deleteMaintenanceItem = useCallback(
+    async (item: KoperasiMaintenance) => {
+      if (!uid) return;
+      const nextKitchenItems = maintenanceItems
+        .filter((m) => m.monthKey === item.monthKey && m.kitchenId === item.kitchenId && m.id !== item.id)
+        .map((m) => ({ category: m.category, total: m.total }));
+
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'users', uid, 'koperasiMaintenance', item.id));
+        appendOpsMaintenanceSync(batch, item.monthKey, item.kitchenId, nextKitchenItems);
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `users/${uid}/koperasiMaintenance/${item.id}`);
+      }
+    },
+    [uid, maintenanceItems, appendOpsMaintenanceSync],
+  );
+
+  const loadNov2026Maintenance = useCallback(
+    async (kitchenIds: string[]): Promise<number> => {
+      if (!uid) return 0;
+      const existingOpsIds = new Set(opsEntries.map((o) => o.id));
+      return seedNov2026MaintenanceItems(uid, kitchenIds, existingOpsIds);
+    },
+    [uid, opsEntries],
+  );
+
   const saveTransfer = useCallback(
     async (payload: {
       id?: string;
@@ -705,6 +885,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     allocations,
     incomes,
     opsEntries,
+    maintenanceItems,
     transfers,
     hasLoadedBase,
     loadingMonth,
@@ -717,6 +898,9 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     addOpsItemRow,
     deleteOpsItemRow,
     copyOpsFromPreviousMonth,
+    saveMaintenanceItem,
+    deleteMaintenanceItem,
+    loadNov2026Maintenance,
     saveTransfer,
     deleteTransfer,
     saveRecipient,

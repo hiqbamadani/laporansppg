@@ -140,6 +140,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "monthKey", "kitchenId", "itemKey", "name", "calcType", "value", "note", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "KoperasiMaintenance": {
+      "title": "KoperasiMaintenance",
+      "description": "Itemized repair and maintenance expense row categorized as sarpras or gedung for one kitchen and month.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+        "kitchenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["sarpras", "gedung"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "qty": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "unitPrice": { "type": "number" },
+        "total": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "date", "kitchenId", "category", "description", "qty", "unit", "unitPrice", "total", "sortOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -186,6 +207,10 @@
     "/users/{userId}/koperasiTransfers/{transferId}": {
       "schema": { "$ref": "#/entities/TransferLog" },
       "description": "Cooperative profit-sharing transfer disbursements and adjustments."
+    },
+    "/users/{userId}/koperasiMaintenance/{itemId}": {
+      "schema": { "$ref": "#/entities/KoperasiMaintenance" },
+      "description": "Itemized maintenance sarpras/gedung repair entries synced to cooperative operational totals."
     }
   }
 }

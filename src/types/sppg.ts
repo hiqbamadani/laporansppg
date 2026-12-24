@@ -15,6 +15,8 @@ export type NavTab =
 
 export type KoperasiCalcType = 'percent' | 'fixed';
 
+export type MaintenanceCategory = 'sarpras' | 'gedung';
+
 export const LIMITS = {
   ID_MAX: 128,
   NAME_MAX: 80,
@@ -25,6 +27,8 @@ export const LIMITS = {
   HOLDER_MAX: 100,
   NOTE_MAX: 240,
   DAILY_NOTE_MAX: 200,
+  MAINTENANCE_DESC_MAX: 160,
+  MAINTENANCE_UNIT_MAX: 40,
   RATE_MAX: 1_000_000,
   PM_MAX: 1_000_000,
   AMOUNT_MAX: 100_000_000_000,
@@ -140,6 +144,23 @@ export interface KoperasiOps {
   calcType: KoperasiCalcType;
   value: number; // percentage (0-100) if 'percent', or Rupiah amount if 'fixed'
   note: string;
+  sortOrder: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface KoperasiMaintenance {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  date: string; // YYYY-MM-DD or ''
+  kitchenId: string;
+  category: MaintenanceCategory;
+  description: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  total: number;
   sortOrder: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;

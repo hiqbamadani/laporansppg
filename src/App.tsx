@@ -599,10 +599,14 @@ function AppShell() {
                         totalNetAvailable={koperasiSummary.totalNetAvailable}
                         recipientSummaries={koperasiSummary.recipientSummaries}
                         percentageTotalByKitchen={koperasiSummary.percentageTotalByKitchen}
+                        maintenanceItems={koperasi.maintenanceItems}
                         onSaveOpsCell={koperasi.saveOpsCell}
                         onAddOpsItem={koperasi.addOpsItemRow}
                         onDeleteOpsItem={koperasi.deleteOpsItemRow}
                         onCopyPrevOps={koperasi.copyOpsFromPreviousMonth}
+                        onSaveMaintenanceItem={koperasi.saveMaintenanceItem}
+                        onDeleteMaintenanceItem={koperasi.deleteMaintenanceItem}
+                        onLoadNov2026Maintenance={koperasi.loadNov2026Maintenance}
                         onGoToSettings={() => setActiveTab('koperasi_settings')}
                       />
                     )}
