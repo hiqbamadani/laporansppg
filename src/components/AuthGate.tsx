@@ -1,13 +1,7 @@
 import React, { useState } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  updateProfile,
-} from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth, FIREBASE_PROJECT_ID, usernameToAuthEmail } from '../lib/firebase';
 import { ArrowRight, BookOpenCheck, Calculator, Eye, EyeOff, Layers } from 'lucide-react';
-
-type AuthMode = 'login' | 'register';
 
 const USERNAME_RE = /^[a-z0-9._-]{3,40}$/;
 
@@ -17,10 +11,6 @@ function mapAuthError(code: string): string {
     case 'auth/wrong-password':
     case 'auth/user-not-found':
       return 'Username atau password salah.';
-    case 'auth/email-already-in-use':
-      return 'Username tersebut sudah terdaftar. Silakan masuk atau gunakan username lain.';
-    case 'auth/weak-password':
-      return 'Password minimal 6 karakter.';
     case 'auth/invalid-email':
       return 'Format username tidak valid. Gunakan huruf kecil, angka, titik, underscore, atau strip (min. 3 karakter).';
     case 'auth/too-many-requests':
@@ -33,21 +23,12 @@ function mapAuthError(code: string): string {
 }
 
 export function AuthGate() {
-  const [mode, setMode] = useState<AuthMode>('login');
   const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsConsoleEnable, setNeedsConsoleEnable] = useState(false);
-
-  const switchMode = (next: AuthMode) => {
-    setMode(next);
-    setError('');
-    setNeedsConsoleEnable(false);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,22 +46,11 @@ export function AuthGate() {
       return;
     }
 
-    if (mode === 'register' && password !== confirmPassword) {
-      setError('Konfirmasi password tidak sama.');
-      return;
-    }
-
     const authEmail = usernameToAuthEmail(cleanedUser);
     setLoading(true);
 
     try {
-      if (mode === 'login') {
-        await signInWithEmailAndPassword(auth, authEmail, password);
-      } else {
-        const cred = await createUserWithEmailAndPassword(auth, authEmail, password);
-        const label = displayName.trim() || cleanedUser;
-        await updateProfile(cred.user, { displayName: label.slice(0, 100) });
-      }
+      await signInWithEmailAndPassword(auth, authEmail, password);
     } catch (err) {
       const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
       if (code === 'auth/operation-not-allowed') {
@@ -106,29 +76,7 @@ export function AuthGate() {
               Gunakan username dan password untuk mengelola insentif harian, persentase bagi hasil, serta riwayat transfer.
             </p>
 
-            {/* Segmented Mode Switch */}
-            <div className="mt-6 grid grid-cols-2 gap-1 p-1 bg-[#F1F5F9] rounded-lg max-w-xs">
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className={`py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                  mode === 'login' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                Masuk
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className={`py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                  mode === 'register' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                Daftar Akun Baru
-              </button>
-            </div>
-
-            <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4 max-w-md">
+            <form onSubmit={(e) => void handleSubmit(e)} className="mt-7 space-y-4 max-w-md">
               <div>
                 <label htmlFor="auth-username" className="block text-xs font-medium text-[#334155] mb-1.5">
                   Username
@@ -146,23 +94,6 @@ export function AuthGate() {
                 />
               </div>
 
-              {mode === 'register' && (
-                <div>
-                  <label htmlFor="auth-displayname" className="block text-xs font-medium text-[#334155] mb-1.5">
-                    Nama Tampilan (opsional)
-                  </label>
-                  <input
-                    id="auth-displayname"
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Contoh: Admin Dapur"
-                    maxLength={100}
-                    className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
-                  />
-                </div>
-              )}
-
               <div>
                 <label htmlFor="auth-password" className="block text-xs font-medium text-[#334155] mb-1.5">
                   Password
@@ -171,10 +102,10 @@ export function AuthGate() {
                   <input
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'login' ? 'Masukkan password' : 'Minimal 6 karakter'}
+                    placeholder="Masukkan password"
                     className="w-full h-10 pl-3 pr-10 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
                     required
                   />
@@ -189,24 +120,6 @@ export function AuthGate() {
                 </div>
               </div>
 
-              {mode === 'register' && (
-                <div>
-                  <label htmlFor="auth-confirm" className="block text-xs font-medium text-[#334155] mb-1.5">
-                    Konfirmasi Password
-                  </label>
-                  <input
-                    id="auth-confirm"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi password"
-                    className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:border-[#0D9488] focus:outline-none"
-                    required
-                  />
-                </div>
-              )}
-
               {error && (
                 <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B] space-y-2">
                   <p className="font-medium">{error}</p>
@@ -215,7 +128,7 @@ export function AuthGate() {
                       <li>Buka Firebase Console untuk project <span className="font-mono font-semibold">{FIREBASE_PROJECT_ID}</span>.</li>
                       <li>Masuk ke menu <strong>Authentication</strong> &gt; <strong>Sign-in method</strong>.</li>
                       <li>Pilih <strong>Email/Password</strong>, aktifkan tombol <strong>Enable</strong>, lalu klik <strong>Save</strong>.</li>
-                      <li>Kembali ke halaman ini dan klik tombol {mode === 'login' ? 'Masuk' : 'Daftar Akun'}.</li>
+                      <li>Kembali ke halaman ini dan klik tombol Masuk.</li>
                     </ol>
                   )}
                 </div>
@@ -226,13 +139,7 @@ export function AuthGate() {
                 disabled={loading}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
               >
-                <span>
-                  {loading
-                    ? 'Memproses...'
-                    : mode === 'login'
-                      ? 'Masuk'
-                      : 'Buat Akun'}
-                </span>
+                <span>{loading ? 'Memproses...' : 'Masuk'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
