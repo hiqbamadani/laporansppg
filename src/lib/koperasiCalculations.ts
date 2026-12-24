@@ -1,0 +1,277 @@
+import type {
+  Allocation,
+  Kitchen,
+  KoperasiCalcType,
+  KoperasiIncome,
+  KoperasiOps,
+  Recipient,
+  RecipientSummary,
+  TransferLog,
+} from '../types/sppg';
+
+export interface KoperasiOpsRow {
+  itemKey: string;
+  name: string;
+  calcType: KoperasiCalcType;
+  sortOrder: number;
+  note: string;
+  byKitchen: Record<
+    string,
+    {
+      docId?: string;
+      value: number; // percent or fixed Rp
+      computedAmount: number;
+      note: string;
+    }
+  >;
+  totalAmount: number;
+}
+
+export function computeKoperasiSummary(
+  kitchens: Kitchen[],
+  recipients: Recipient[],
+  allocations: Allocation[],
+  incomes: KoperasiIncome[],
+  opsEntries: KoperasiOps[],
+  transfers: TransferLog[],
+): {
+  incomeByKitchen: Record<string, { amountTotal: number; activeDays: number }>;
+  opsTotalByKitchen: Record<string, number>;
+  netByKitchen: Record<string, number>;
+  netRevenueAdapter: Record<string, { pmTotal: number; amountTotal: number; activeDays: number }>;
+  opsRows: KoperasiOpsRow[];
+  totalIncome: number;
+  totalOps: number;
+  totalNetAvailable: number;
+  totalNetEntitlement: number;
+  totalTransferred: number;
+  totalRemaining: number;
+  recipientSummaries: RecipientSummary[];
+  allocationsByKitchen: Record<string, Allocation[]>;
+  percentageTotalByKitchen: Record<string, number>;
+} {
+  // 1. Aggregate gross Koperasi income per kitchen
+  const incomeByKitchen: Record<string, { amountTotal: number; activeDays: number }> = {};
+  for (const k of kitchens) {
+    incomeByKitchen[k.id] = { amountTotal: 0, activeDays: 0 };
+  }
+
+  let totalIncome = 0;
+  for (const inc of incomes) {
+    if (!incomeByKitchen[inc.kitchenId]) {
+      incomeByKitchen[inc.kitchenId] = { amountTotal: 0, activeDays: 0 };
+    }
+    incomeByKitchen[inc.kitchenId].amountTotal += inc.amount;
+    if (inc.amount > 0) {
+      incomeByKitchen[inc.kitchenId].activeDays += 1;
+    }
+    totalIncome += inc.amount;
+  }
+
+  // 2. Group operational deduction rows across kitchens
+  const opsMap = new Map<string, KoperasiOpsRow>();
+  for (const op of opsEntries) {
+    if (!opsMap.has(op.itemKey)) {
+      opsMap.set(op.itemKey, {
+        itemKey: op.itemKey,
+        name: op.name,
+        calcType: op.calcType,
+        sortOrder: op.sortOrder,
+        note: op.note,
+        byKitchen: {},
+        totalAmount: 0,
+      });
+    }
+    const row = opsMap.get(op.itemKey)!;
+    if (op.sortOrder < row.sortOrder) row.sortOrder = op.sortOrder;
+    const baseIncome = incomeByKitchen[op.kitchenId]?.amountTotal ?? 0;
+    const computedAmount =
+      op.calcType === 'percent' ? Math.round((baseIncome * op.value) / 100) : Math.round(op.value);
+    row.byKitchen[op.kitchenId] = {
+      docId: op.id,
+      value: op.value,
+      computedAmount,
+      note: op.note,
+    };
+  }
+
+  const opsRows = Array.from(opsMap.values()).sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+
+  const opsTotalByKitchen: Record<string, number> = {};
+  const netByKitchen: Record<string, number> = {};
+  const netRevenueAdapter: Record<string, { pmTotal: number; amountTotal: number; activeDays: number }> = {};
+
+  for (const k of kitchens) {
+    opsTotalByKitchen[k.id] = 0;
+  }
+
+  let totalOps = 0;
+  for (const row of opsRows) {
+    let rowSum = 0;
+    for (const k of kitchens) {
+      const amt = row.byKitchen[k.id]?.computedAmount ?? 0;
+      rowSum += amt;
+      opsTotalByKitchen[k.id] = (opsTotalByKitchen[k.id] ?? 0) + amt;
+    }
+    row.totalAmount = rowSum;
+    totalOps += rowSum;
+  }
+
+  let totalNetAvailable = 0;
+  for (const k of kitchens) {
+    const inc = incomeByKitchen[k.id]?.amountTotal ?? 0;
+    const ops = opsTotalByKitchen[k.id] ?? 0;
+    const net = inc - ops;
+    netByKitchen[k.id] = net;
+    netRevenueAdapter[k.id] = {
+      pmTotal: 0,
+      amountTotal: Math.max(0, net),
+      activeDays: incomeByKitchen[k.id]?.activeDays ?? 0,
+    };
+    totalNetAvailable += net;
+  }
+
+  // 3. Allocations & profit-sharing per partner based on SISA PEND. (netByKitchen)
+  const allocationsByKitchen: Record<string, Allocation[]> = {};
+  const percentageTotalByKitchen: Record<string, number> = {};
+  for (const k of kitchens) {
+    allocationsByKitchen[k.id] = [];
+    percentageTotalByKitchen[k.id] = 0;
+  }
+
+  for (const alloc of allocations) {
+    if (!allocationsByKitchen[alloc.kitchenId]) {
+      allocationsByKitchen[alloc.kitchenId] = [];
+      percentageTotalByKitchen[alloc.kitchenId] = 0;
+    }
+    allocationsByKitchen[alloc.kitchenId].push(alloc);
+    percentageTotalByKitchen[alloc.kitchenId] += Number(alloc.percentage) || 0;
+  }
+
+  for (const key of Object.keys(allocationsByKitchen)) {
+    allocationsByKitchen[key].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.recipientName.localeCompare(b.recipientName),
+    );
+    percentageTotalByKitchen[key] = Math.round(percentageTotalByKitchen[key] * 100) / 100;
+  }
+
+  const summaryMap = new Map<string, RecipientSummary>();
+  for (const r of recipients) {
+    summaryMap.set(r.id, {
+      recipient: r,
+      byKitchen: {},
+      baseEntitlement: 0,
+      adjustmentAdd: 0,
+      adjustmentSub: 0,
+      netEntitlement: 0,
+      transferred: 0,
+      remaining: 0,
+      transferCount: 0,
+      status: 'kosong',
+    });
+  }
+
+  for (const alloc of allocations) {
+    const recSummary = summaryMap.get(alloc.recipientId);
+    if (!recSummary) continue;
+    const netBase = Math.max(0, netByKitchen[alloc.kitchenId] ?? 0);
+    const share = Math.round((netBase * alloc.percentage) / 100);
+    recSummary.byKitchen[alloc.kitchenId] = {
+      percentage: alloc.percentage,
+      share,
+      adjustmentAdd: 0,
+      adjustmentSub: 0,
+      transferred: 0,
+      remaining: share,
+    };
+    recSummary.baseEntitlement += share;
+  }
+
+  for (const tx of transfers) {
+    const recSummary = summaryMap.get(tx.recipientId);
+    if (!recSummary) continue;
+    const scopedKitchen =
+      tx.kitchenScope && tx.kitchenScope !== 'all' ? tx.kitchenScope : null;
+    if (scopedKitchen && !recSummary.byKitchen[scopedKitchen]) {
+      recSummary.byKitchen[scopedKitchen] = {
+        percentage: 0,
+        share: 0,
+        adjustmentAdd: 0,
+        adjustmentSub: 0,
+        transferred: 0,
+        remaining: 0,
+      };
+    }
+
+    if (tx.entryType === 'adjustment_add') {
+      recSummary.adjustmentAdd += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentAdd += tx.amount;
+    } else if (tx.entryType === 'adjustment_sub') {
+      recSummary.adjustmentSub += tx.amount;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].adjustmentSub += tx.amount;
+    } else {
+      recSummary.transferred += tx.amount;
+      recSummary.transferCount += 1;
+      if (scopedKitchen) recSummary.byKitchen[scopedKitchen].transferred += tx.amount;
+    }
+  }
+
+  let totalNetEntitlement = 0;
+  let totalTransferred = 0;
+  let totalRemaining = 0;
+
+  const recipientSummaries = Array.from(summaryMap.values()).map((s) => {
+    for (const kId of Object.keys(s.byKitchen)) {
+      const part = s.byKitchen[kId];
+      part.remaining = part.share + part.adjustmentAdd - part.adjustmentSub - part.transferred;
+    }
+    const netEntitlement = s.baseEntitlement + s.adjustmentAdd - s.adjustmentSub;
+    const remaining = netEntitlement - s.transferred;
+    let status: RecipientSummary['status'] = 'kosong';
+    if (netEntitlement <= 0 && s.transferred <= 0) {
+      status = 'kosong';
+    } else if (remaining === 0 && netEntitlement > 0) {
+      status = 'lunas';
+    } else if (remaining < 0) {
+      status = 'lebih';
+    } else if (s.transferred > 0) {
+      status = 'sebagian';
+    } else {
+      status = 'belum';
+    }
+
+    totalNetEntitlement += netEntitlement;
+    totalTransferred += s.transferred;
+    totalRemaining += remaining;
+
+    return {
+      ...s,
+      netEntitlement,
+      remaining,
+      status,
+    };
+  });
+
+  recipientSummaries.sort(
+    (a, b) => a.recipient.sortOrder - b.recipient.sortOrder || a.recipient.name.localeCompare(b.recipient.name),
+  );
+
+  return {
+    incomeByKitchen,
+    opsTotalByKitchen,
+    netByKitchen,
+    netRevenueAdapter,
+    opsRows,
+    totalIncome,
+    totalOps,
+    totalNetAvailable,
+    totalNetEntitlement,
+    totalTransferred,
+    totalRemaining,
+    recipientSummaries,
+    allocationsByKitchen,
+    percentageTotalByKitchen,
+  };
+}

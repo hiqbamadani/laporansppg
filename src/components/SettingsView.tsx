@@ -36,6 +36,7 @@ interface SettingsViewProps {
   }) => Promise<string | undefined>;
   onDeleteRecipient: (recipientId: string) => Promise<void>;
   onSaveKitchen: (kitchenId: string, name: string, ratePerPm: number, colorHex: string) => Promise<void>;
+  hideKitchenRates?: boolean;
 }
 
 interface DraftRow {
@@ -65,6 +66,7 @@ export function SettingsView({
   onSaveRecipient,
   onDeleteRecipient,
   onSaveKitchen,
+  hideKitchenRates = false,
 }: SettingsViewProps) {
   const [subTab, setSubTab] = useState<SubTab>('split');
   const [selectedKitchenId, setSelectedKitchenId] = useState(kitchens[0]?.id || 'pagu');
@@ -1076,6 +1078,7 @@ export function SettingsView({
       )}
 
       {/* Default Kitchen Rates (Always Accessible Below) */}
+      {!hideKitchenRates && (
       <div className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1126,6 +1129,7 @@ export function SettingsView({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 }

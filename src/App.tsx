@@ -4,10 +4,13 @@ import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
+  PieChart,
   Plus,
+  ReceiptText,
   SlidersHorizontal,
   Table2,
   X,
@@ -15,7 +18,9 @@ import {
 import { auth, formatAccountLabel } from './lib/firebase';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonth } from './lib/format';
 import { computeMonthlySummaries } from './lib/calculations';
+import { computeKoperasiSummary } from './lib/koperasiCalculations';
 import { useSppgData } from './hooks/useSppgData';
+import { useKoperasiData } from './hooks/useKoperasiData';
 import type { NavTab, TransferEntryType, TransferLog } from './types/sppg';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGate } from './components/AuthGate';
@@ -25,14 +30,19 @@ import { DailyLedgerView } from './components/DailyLedgerView';
 import { TransfersView } from './components/TransfersView';
 import { SettingsView } from './components/SettingsView';
 import { TransferModal } from './components/TransferModal';
+import { KoperasiEmptySetup } from './components/KoperasiEmptySetup';
+import { KoperasiOverviewView } from './components/KoperasiOverviewView';
+import { KoperasiDailyView } from './components/KoperasiDailyView';
 
-const NAV_ITEMS: {
+type NavItemDef = {
   id: NavTab;
   label: string;
   icon: typeof LayoutDashboard;
   activeClass: string;
   iconColor: string;
-}[] = [
+};
+
+const SPPG_NAV_ITEMS: NavItemDef[] = [
   {
     id: 'overview',
     label: 'Ringkasan',
@@ -63,11 +73,46 @@ const NAV_ITEMS: {
   },
 ];
 
+const KOPERASI_NAV_ITEMS: NavItemDef[] = [
+  {
+    id: 'koperasi_overview',
+    label: 'Ringkasan',
+    icon: Landmark,
+    activeClass: 'bg-[#E0E7FF] text-[#3730A3] border border-[#A5B4FC] shadow-xs',
+    iconColor: 'text-[#4F46E5]',
+  },
+  {
+    id: 'koperasi_daily',
+    label: 'Pendapatan Harian',
+    icon: ReceiptText,
+    activeClass: 'bg-[#FCE7F3] text-[#BE185D] border border-[#F9A8D4] shadow-xs',
+    iconColor: 'text-[#DB2777]',
+  },
+  {
+    id: 'koperasi_transfers',
+    label: 'Jadwal & Transfer',
+    icon: ArrowLeftRight,
+    activeClass: 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] shadow-xs',
+    iconColor: 'text-[#16A34A]',
+  },
+  {
+    id: 'koperasi_settings',
+    label: 'Penerima & Persentase',
+    icon: PieChart,
+    activeClass: 'bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D] shadow-xs',
+    iconColor: 'text-[#D97706]',
+  },
+];
+
 const PAGE_TITLES: Record<NavTab, string> = {
   overview: 'Ringkasan Bulanan',
   daily: 'Pendapatan Harian',
   transfers: 'Jadwal & Riwayat Transfer',
   settings: 'Penerima & Persentase',
+  koperasi_overview: 'Koperasi · Ringkasan Bulanan',
+  koperasi_daily: 'Koperasi · Pendapatan & Operasional',
+  koperasi_transfers: 'Koperasi · Jadwal & Transfer',
+  koperasi_settings: 'Koperasi · Mitra & Persentase Sharing',
 };
 
 function AppShell() {
@@ -76,12 +121,23 @@ function AppShell() {
   const [monthKey, setMonthKey] = useState<string>(getCurrentMonthKey());
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [koperasiVisited, setKoperasiVisited] = useState(false);
+  const [koperasiDailySubTab, setKoperasiDailySubTab] = useState<'income' | 'ops'>('income');
 
   // Transfer modal state
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalDomain, setModalDomain] = useState<'sppg' | 'koperasi'>('sppg');
   const [editingTx, setEditingTx] = useState<TransferLog | null>(null);
   const [defaultRecipientId, setDefaultRecipientId] = useState<string | undefined>(undefined);
   const [defaultEntryType, setDefaultEntryType] = useState<TransferEntryType>('transfer');
+
+  const isKoperasiTab = activeTab.startsWith('koperasi_');
+
+  useEffect(() => {
+    if (isKoperasiTab && !koperasiVisited) {
+      setKoperasiVisited(true);
+    }
+  }, [isKoperasiTab, koperasiVisited]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -92,6 +148,7 @@ function AppShell() {
   }, []);
 
   const data = useSppgData(user?.uid, monthKey);
+  const koperasi = useKoperasiData(user?.uid, monthKey, koperasiVisited || isKoperasiTab);
 
   // Auto-open November 2026 only when user chooses sample setup
   const summary = useMemo(
@@ -106,7 +163,33 @@ function AppShell() {
     [data.kitchens, data.recipients, data.allocations, data.dailyEntries, data.transfers],
   );
 
-  const openTransferModal = (opts?: { recipientId?: string; entryType?: TransferEntryType; editing?: TransferLog }) => {
+  const koperasiSummary = useMemo(
+    () =>
+      computeKoperasiSummary(
+        data.kitchens,
+        koperasi.recipients,
+        koperasi.allocations,
+        koperasi.incomes,
+        koperasi.opsEntries,
+        koperasi.transfers,
+      ),
+    [
+      data.kitchens,
+      koperasi.recipients,
+      koperasi.allocations,
+      koperasi.incomes,
+      koperasi.opsEntries,
+      koperasi.transfers,
+    ],
+  );
+
+  const openTransferModal = (opts?: {
+    domain?: 'sppg' | 'koperasi';
+    recipientId?: string;
+    entryType?: TransferEntryType;
+    editing?: TransferLog;
+  }) => {
+    setModalDomain(opts?.domain ?? (isKoperasiTab ? 'koperasi' : 'sppg'));
     setEditingTx(opts?.editing ?? null);
     setDefaultRecipientId(opts?.recipientId);
     setDefaultEntryType(opts?.entryType ?? 'transfer');
@@ -131,6 +214,9 @@ function AppShell() {
     data.profileLoaded &&
     data.hasLoadedBase &&
     (data.kitchens.length === 0 || data.recipients.length === 0);
+  const koperasiLoading = isKoperasiTab && !koperasi.hasLoadedBase;
+  const koperasiNeedsSetup =
+    !koperasi.loadError && koperasi.hasLoadedBase && koperasi.recipients.length === 0;
 
   return (
     <div className="min-h-screen bg-[#F1F5FA] flex">
@@ -162,28 +248,64 @@ function AppShell() {
             </button>
           </div>
 
-          <nav className="p-3 space-y-1.5">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                    active
-                      ? item.activeClass
-                      : 'text-[#334155] border border-transparent hover:bg-white/80 hover:text-[#0F172A]'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? '' : item.iconColor}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <nav className="p-3 space-y-5 overflow-y-auto max-h-[calc(100vh-11rem)]">
+            <div>
+              <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider uppercase text-[#0F766E]">
+                Insentif SPPG
+              </p>
+              <div className="space-y-1">
+                {SPPG_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                        active
+                          ? item.activeClass
+                          : 'text-[#334155] border border-transparent hover:bg-white/80 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? '' : item.iconColor}`} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#CBE3F6]">
+              <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider uppercase text-[#4338CA]">
+                Pendapatan Koperasi
+              </p>
+              <div className="space-y-1">
+                {KOPERASI_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                        active
+                          ? item.activeClass
+                          : 'text-[#334155] border border-transparent hover:bg-white/80 hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? '' : item.iconColor}`} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </nav>
         </div>
 
@@ -245,10 +367,14 @@ function AppShell() {
               </div>
             )}
 
-            {!needsSetup && !isLoadingInitial && (
+            {!needsSetup && !isLoadingInitial && !(isKoperasiTab && (koperasiLoading || koperasiNeedsSetup)) && (
               <button
-                onClick={() => openTransferModal({ entryType: 'transfer' })}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                onClick={() => openTransferModal({ domain: isKoperasiTab ? 'koperasi' : 'sppg', entryType: 'transfer' })}
+                className={`inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs ${
+                  isKoperasiTab
+                    ? 'bg-[#4F46E5] hover:bg-[#4338CA]'
+                    : 'bg-[#0D9488] hover:bg-[#0F766E]'
+                }`}
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Catat Transfer</span>
@@ -307,8 +433,11 @@ function AppShell() {
             />
           ) : (
             <>
-              {data.loadingMonth && (
+              {(data.loadingMonth && !isKoperasiTab) && (
                 <p className="mb-3 text-xs text-[#64748B]">Memuat data {formatMonthLabel(monthKey)}...</p>
+              )}
+              {(koperasi.loadingMonth && isKoperasiTab && !koperasiNeedsSetup) && (
+                <p className="mb-3 text-xs text-[#64748B]">Memuat data Koperasi {formatMonthLabel(monthKey)}...</p>
               )}
 
               {activeTab === 'overview' && (
@@ -324,7 +453,9 @@ function AppShell() {
                   totalTransferred={summary.totalTransferred}
                   totalRemaining={summary.totalRemaining}
                   recipientSummaries={summary.recipientSummaries}
-                  onQuickTransfer={(recId, type) => openTransferModal({ recipientId: recId, entryType: type })}
+                  onQuickTransfer={(recId, type) =>
+                    openTransferModal({ domain: 'sppg', recipientId: recId, entryType: type })
+                  }
                   onGoToDaily={() => setActiveTab('daily')}
                   onGoToSettings={() => setActiveTab('settings')}
                 />
@@ -348,8 +479,8 @@ function AppShell() {
                   kitchens={data.kitchens}
                   recipients={data.recipients}
                   transfers={data.transfers}
-                  onAdd={(type) => openTransferModal({ entryType: type })}
-                  onEdit={(tx) => openTransferModal({ editing: tx })}
+                  onAdd={(type) => openTransferModal({ domain: 'sppg', entryType: type })}
+                  onEdit={(tx) => openTransferModal({ domain: 'sppg', editing: tx })}
                   onDelete={data.deleteTransfer}
                 />
               )}
@@ -368,6 +499,122 @@ function AppShell() {
                   onSaveKitchen={data.saveKitchen}
                 />
               )}
+
+              {isKoperasiTab && (
+                koperasiLoading ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className="h-28 bg-white border border-[#E2E6EC] rounded-xl animate-pulse" />
+                      ))}
+                    </div>
+                    <div className="h-72 bg-white border border-[#E2E6EC] rounded-xl animate-pulse" />
+                  </div>
+                ) : koperasi.loadError ? (
+                  <div className="max-w-lg mx-auto py-12 px-4">
+                    <div className="bg-white border border-[#FECACA] rounded-2xl p-8">
+                      <h2 className="text-lg font-semibold text-[#0F172A]">Gagal Memuat Data Koperasi</h2>
+                      <p className="mt-2 text-sm text-[#475569] leading-relaxed">
+                        Koneksi atau izin akses ke data Koperasi mengalami kendala. Silakan coba lagi.
+                      </p>
+                      <div className="mt-4 p-3 rounded-lg bg-[#FEF2F2] text-xs font-mono text-[#991B1B] break-all">
+                        {koperasi.loadError}
+                      </div>
+                      <button
+                        onClick={koperasi.retryLoad}
+                        className="mt-6 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg cursor-pointer"
+                      >
+                        Coba Lagi
+                      </button>
+                    </div>
+                  </div>
+                ) : koperasiNeedsSetup ? (
+                  <KoperasiEmptySetup
+                    uid={user.uid}
+                    kitchenIds={data.kitchens.map((k) => k.id)}
+                    currentMonthKey={monthKey}
+                    onComplete={(targetMonth) => setMonthKey(targetMonth)}
+                  />
+                ) : (
+                  <>
+                    {activeTab === 'koperasi_overview' && (
+                      <KoperasiOverviewView
+                        monthKey={monthKey}
+                        kitchens={data.kitchens}
+                        incomeByKitchen={koperasiSummary.incomeByKitchen}
+                        opsTotalByKitchen={koperasiSummary.opsTotalByKitchen}
+                        netByKitchen={koperasiSummary.netByKitchen}
+                        opsRows={koperasiSummary.opsRows}
+                        percentageTotalByKitchen={koperasiSummary.percentageTotalByKitchen}
+                        totalIncome={koperasiSummary.totalIncome}
+                        totalOps={koperasiSummary.totalOps}
+                        totalNetAvailable={koperasiSummary.totalNetAvailable}
+                        totalNetEntitlement={koperasiSummary.totalNetEntitlement}
+                        totalTransferred={koperasiSummary.totalTransferred}
+                        recipientSummaries={koperasiSummary.recipientSummaries}
+                        onQuickTransfer={(recId, type) =>
+                          openTransferModal({ domain: 'koperasi', recipientId: recId, entryType: type })
+                        }
+                        onGoToDaily={(sub) => {
+                          setKoperasiDailySubTab(sub ?? 'income');
+                          setActiveTab('koperasi_daily');
+                        }}
+                        onGoToSettings={() => setActiveTab('koperasi_settings')}
+                      />
+                    )}
+
+                    {activeTab === 'koperasi_daily' && (
+                      <KoperasiDailyView
+                        key={koperasiDailySubTab}
+                        monthKey={monthKey}
+                        kitchens={data.kitchens}
+                        incomes={koperasi.incomes}
+                        incomeByKitchen={koperasiSummary.incomeByKitchen}
+                        opsTotalByKitchen={koperasiSummary.opsTotalByKitchen}
+                        netByKitchen={koperasiSummary.netByKitchen}
+                        opsRows={koperasiSummary.opsRows}
+                        totalIncome={koperasiSummary.totalIncome}
+                        totalOps={koperasiSummary.totalOps}
+                        totalNetAvailable={koperasiSummary.totalNetAvailable}
+                        initialSubTab={koperasiDailySubTab}
+                        onSaveIncome={koperasi.saveIncome}
+                        onSaveOpsCell={koperasi.saveOpsCell}
+                        onAddOpsItem={koperasi.addOpsItemRow}
+                        onDeleteOpsItem={koperasi.deleteOpsItemRow}
+                        onCopyPrevOps={koperasi.copyOpsFromPreviousMonth}
+                      />
+                    )}
+
+                    {activeTab === 'koperasi_transfers' && (
+                      <TransfersView
+                        monthKey={monthKey}
+                        kitchens={data.kitchens}
+                        recipients={koperasi.recipients}
+                        transfers={koperasi.transfers}
+                        onAdd={(type) => openTransferModal({ domain: 'koperasi', entryType: type })}
+                        onEdit={(tx) => openTransferModal({ domain: 'koperasi', editing: tx })}
+                        onDelete={koperasi.deleteTransfer}
+                      />
+                    )}
+
+                    {activeTab === 'koperasi_settings' && (
+                      <SettingsView
+                        hideKitchenRates
+                        monthKey={monthKey}
+                        kitchens={data.kitchens}
+                        recipients={koperasi.recipients}
+                        revenueByKitchen={koperasiSummary.netRevenueAdapter}
+                        allocationsByKitchen={koperasiSummary.allocationsByKitchen}
+                        onSaveKitchenAllocations={koperasi.saveKitchenAllocations}
+                        onCopyPrevAllocations={() => koperasi.copyAllocationsFromPreviousMonth(monthKey)}
+                        onSaveRecipient={koperasi.saveRecipient}
+                        onDeleteRecipient={koperasi.deleteRecipient}
+                        onSaveKitchen={data.saveKitchen}
+                      />
+                    )}
+                  </>
+                )
+              )}
             </>
           )}
         </main>
@@ -378,13 +625,13 @@ function AppShell() {
         open={modalOpen}
         monthKey={monthKey}
         kitchens={data.kitchens}
-        recipients={data.recipients}
-        summaries={summary.recipientSummaries}
+        recipients={modalDomain === 'koperasi' ? koperasi.recipients : data.recipients}
+        summaries={modalDomain === 'koperasi' ? koperasiSummary.recipientSummaries : summary.recipientSummaries}
         editing={editingTx}
         defaultRecipientId={defaultRecipientId}
         defaultEntryType={defaultEntryType}
         onClose={() => setModalOpen(false)}
-        onSave={data.saveTransfer}
+        onSave={modalDomain === 'koperasi' ? koperasi.saveTransfer : data.saveTransfer}
       />
     </div>
   );

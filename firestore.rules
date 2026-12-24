@@ -109,6 +109,32 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidKoperasiIncome(data, userId) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidMonthKey(data.monthKey)
+        && isValidDateStr(data.date)
+        && isValidId(data.kitchenId)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000000
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKoperasiOps(data, userId) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidMonthKey(data.monthKey)
+        && isValidId(data.kitchenId)
+        && isValidId(data.itemKey)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.calcType in ['percent', 'fixed']
+        && data.value is number && data.value >= 0
+        && ((data.calcType == 'percent' && data.value <= 100) || (data.calcType == 'fixed' && data.value <= 100000000000))
+        && data.note is string && data.note.size() <= 200
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- /users/{userId} ----
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwnerPath(userId);
@@ -236,6 +262,135 @@ service cloud.firestore {
 
       // ---- /users/{userId}/transfers/{transferId} ----
       match /transfers/{transferId} {
+        allow get: if isValidId(userId) && isValidId(transferId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(transferId)
+          && isOwnerPath(userId)
+          && isValidTransferLog(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(transferId)
+          && isOwnerPath(userId)
+          && isValidTransferLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'transferDate', 'recipientId', 'recipientName', 'kitchenScope', 'entryType', 'amount', 'destinationBank', 'destinationAccount', 'destinationName', 'note', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(transferId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiIncomes/{entryId} ----
+      match /koperasiIncomes/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(entryId)
+          && isOwnerPath(userId)
+          && isValidKoperasiIncome(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'date', 'kitchenId', 'amount', 'note', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'date', 'kitchenId', 'amount', 'note', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(entryId)
+          && isOwnerPath(userId)
+          && isValidKoperasiIncome(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().date == existing().date
+          && incoming().kitchenId == existing().kitchenId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'note', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiOps/{opsId} ----
+      match /koperasiOps/{opsId} {
+        allow get: if isValidId(userId) && isValidId(opsId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(opsId)
+          && isOwnerPath(userId)
+          && isValidKoperasiOps(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'kitchenId', 'itemKey', 'name', 'calcType', 'value', 'note', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'kitchenId', 'itemKey', 'name', 'calcType', 'value', 'note', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(opsId)
+          && isOwnerPath(userId)
+          && isValidKoperasiOps(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().kitchenId == existing().kitchenId
+          && incoming().itemKey == existing().itemKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'calcType', 'value', 'note', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(opsId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiRecipients/{recipientId} ----
+      match /koperasiRecipients/{recipientId} {
+        allow get: if isValidId(userId) && isValidId(recipientId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(recipientId)
+          && isOwnerPath(userId)
+          && isValidRecipient(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'name', 'roleLabel', 'bankName', 'accountNumber', 'accountHolder', 'notes', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'roleLabel', 'bankName', 'accountNumber', 'accountHolder', 'notes', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(recipientId)
+          && isOwnerPath(userId)
+          && isValidRecipient(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleLabel', 'bankName', 'accountNumber', 'accountHolder', 'notes', 'sortOrder', 'isActive', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(recipientId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiAllocations/{allocationId} ----
+      match /koperasiAllocations/{allocationId} {
+        allow get: if isValidId(userId) && isValidId(allocationId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(allocationId)
+          && isOwnerPath(userId)
+          && isValidAllocation(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'kitchenId', 'recipientId', 'recipientName', 'percentage', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'kitchenId', 'recipientId', 'recipientName', 'percentage', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(allocationId)
+          && isOwnerPath(userId)
+          && isValidAllocation(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().kitchenId == existing().kitchenId
+          && incoming().recipientId == existing().recipientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['recipientName', 'percentage', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(allocationId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/koperasiTransfers/{transferId} ----
+      match /koperasiTransfers/{transferId} {
         allow get: if isValidId(userId) && isValidId(transferId) && isOwnerPath(userId);
         allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
 

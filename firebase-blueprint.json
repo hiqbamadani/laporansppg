@@ -105,6 +105,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "monthKey", "transferDate", "recipientId", "recipientName", "kitchenScope", "entryType", "amount", "destinationBank", "destinationAccount", "destinationName", "note", "createdAt", "updatedAt"]
+    },
+    "KoperasiIncome": {
+      "title": "KoperasiIncome",
+      "description": "Daily cooperative revenue entry for one kitchen on one date.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "kitchenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "date", "kitchenId", "amount", "note", "createdAt", "updatedAt"]
+    },
+    "KoperasiOps": {
+      "title": "KoperasiOps",
+      "description": "Monthly operational deduction line (percentage of income or fixed rupiah) for one kitchen.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthKey": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "kitchenId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemKey": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "calcType": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "kitchenId", "itemKey", "name", "calcType", "value", "note", "sortOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -131,6 +166,26 @@
     "/users/{userId}/transfers/{transferId}": {
       "schema": { "$ref": "#/entities/TransferLog" },
       "description": "Transfer disbursements and manual addition/deduction adjustments."
+    },
+    "/users/{userId}/koperasiIncomes/{entryId}": {
+      "schema": { "$ref": "#/entities/KoperasiIncome" },
+      "description": "Daily cooperative revenue entries per kitchen."
+    },
+    "/users/{userId}/koperasiOps/{opsId}": {
+      "schema": { "$ref": "#/entities/KoperasiOps" },
+      "description": "Monthly operational cost deductions per kitchen for cooperative revenue."
+    },
+    "/users/{userId}/koperasiRecipients/{recipientId}": {
+      "schema": { "$ref": "#/entities/Recipient" },
+      "description": "Cooperative profit-sharing partner/beneficiary directory owned by the user."
+    },
+    "/users/{userId}/koperasiAllocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/Allocation" },
+      "description": "Monthly profit-sharing percentage splits of net cooperative revenue per kitchen."
+    },
+    "/users/{userId}/koperasiTransfers/{transferId}": {
+      "schema": { "$ref": "#/entities/TransferLog" },
+      "description": "Cooperative profit-sharing transfer disbursements and adjustments."
     }
   }
 }

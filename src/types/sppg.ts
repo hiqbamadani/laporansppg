@@ -2,7 +2,17 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type TransferEntryType = 'transfer' | 'adjustment_add' | 'adjustment_sub';
 
-export type NavTab = 'overview' | 'daily' | 'transfers' | 'settings';
+export type NavTab =
+  | 'overview'
+  | 'daily'
+  | 'transfers'
+  | 'settings'
+  | 'koperasi_overview'
+  | 'koperasi_daily'
+  | 'koperasi_transfers'
+  | 'koperasi_settings';
+
+export type KoperasiCalcType = 'percent' | 'fixed';
 
 export const LIMITS = {
   ID_MAX: 128,
@@ -103,6 +113,33 @@ export interface TransferLog {
   destinationAccount: string;
   destinationName: string;
   note: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface KoperasiIncome {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  date: string;
+  kitchenId: string;
+  amount: number;
+  note: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface KoperasiOps {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  kitchenId: string;
+  itemKey: string;
+  name: string;
+  calcType: KoperasiCalcType;
+  value: number; // percentage (0-100) if 'percent', or Rupiah amount if 'fixed'
+  note: string;
+  sortOrder: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
