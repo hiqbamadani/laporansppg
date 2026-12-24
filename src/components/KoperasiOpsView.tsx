@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Copy, Download, Plus, Trash2 } from 'lucide-react';
-import type { Kitchen, KoperasiCalcType } from '../types/sppg';
+import { AlertTriangle, ArrowUpRight, Copy, Download, Plus, Trash2 } from 'lucide-react';
+import type { Kitchen, KoperasiCalcType, RecipientSummary } from '../types/sppg';
 import type { KoperasiOpsRow } from '../lib/koperasiCalculations';
 import {
   downloadCsv,
@@ -21,6 +21,8 @@ interface KoperasiOpsViewProps {
   totalIncome: number;
   totalOps: number;
   totalNetAvailable: number;
+  recipientSummaries: RecipientSummary[];
+  percentageTotalByKitchen: Record<string, number>;
   onSaveOpsCell: (
     monthKey: string,
     kitchenId: string,
@@ -40,6 +42,7 @@ interface KoperasiOpsViewProps {
   ) => Promise<void>;
   onDeleteOpsItem: (itemKey: string) => Promise<void>;
   onCopyPrevOps: (monthKey: string, kitchenIds: string[]) => Promise<number>;
+  onGoToSettings: () => void;
 }
 
 function parsePct(raw: string): number {
@@ -58,10 +61,13 @@ export function KoperasiOpsView({
   totalIncome,
   totalOps,
   totalNetAvailable,
+  recipientSummaries,
+  percentageTotalByKitchen,
   onSaveOpsCell,
   onAddOpsItem,
   onDeleteOpsItem,
   onCopyPrevOps,
+  onGoToSettings,
 }: KoperasiOpsViewProps) {
   const [editingOps, setEditingOps] = useState<{ itemKey: string; kitchenId: string; value: string } | null>(null);
   const [newOpsName, setNewOpsName] = useState('');
@@ -135,8 +141,36 @@ export function KoperasiOpsView({
     ]);
     const totOpsRow = ['TOTAL OPERASIONAL', '', ...kitchens.map((k) => opsTotalByKitchen[k.id] ?? 0), totalOps];
     const sisaRow = ['SISA PENDAPATAN', '', ...kitchens.map((k) => netByKitchen[k.id] ?? 0), totalNetAvailable];
-    downloadCsv(`KOPERASI_OPERASIONAL_${monthKey}.csv`, [header, incomeRow, ...body, totOpsRow, sisaRow]);
+    const sharingHeader = ['SHARING MITRA', 'BULAN', ...kitchens.map((k) => `${k.name} (RP)`), 'TOTAL'];
+    const sharingRows = recipientSummaries.map((r) => [
+      r.recipient.name,
+      formatMonthLabel(monthKey),
+      ...kitchens.map((k) => r.byKitchen[k.id]?.share ?? 0),
+      r.baseEntitlement,
+    ]);
+    const sharingTotal = [
+      'TOTAL SHARING',
+      '',
+      ...kitchens.map((k) => recipientSummaries.reduce((acc, r) => acc + (r.byKitchen[k.id]?.share ?? 0), 0)),
+      recipientSummaries.reduce((acc, r) => acc + r.baseEntitlement, 0),
+    ];
+    downloadCsv(`KOPERASI_OPERASIONAL_${monthKey}.csv`, [
+      header,
+      incomeRow,
+      ...body,
+      totOpsRow,
+      sisaRow,
+      [],
+      sharingHeader,
+      ...sharingRows,
+      sharingTotal,
+    ]);
   };
+
+  const pctWarnings = kitchens.filter((k) => {
+    const sum = percentageTotalByKitchen[k.id] ?? 0;
+    return sum > 0 && Math.abs(sum - 100) > 0.01;
+  });
 
   return (
     <div className="space-y-4">
@@ -403,6 +437,143 @@ export function KoperasiOpsView({
             <Plus className="w-3.5 h-3.5" />
             {addingOps ? 'Menyimpan...' : 'Tambah Pos'}
           </button>
+        </div>
+      </div>
+
+      {/* Detail Sharing Pendapatan Koperasi ke Mitra Table */}
+      <div className="bg-white border border-[#DCE3EE] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DCE3EE] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#0F172A]">
+              Detail Sharing Pendapatan Koperasi ke Mitra (berdasarkan besaran saham)
+            </h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Otomatis dihitung ulang dari Sisa Pendapatan ({formatRp(totalNetAvailable)}) setiap kali pos operasional berubah.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToSettings}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer whitespace-nowrap"
+          >
+            Atur mitra &amp; % saham
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {pctWarnings.length > 0 && (
+          <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#FFFBEB] border border-[#FCD34D] rounded-lg text-xs text-[#92400E]">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#D97706]" />
+              <span>
+                Total persentase saham belum 100% pada dapur:{' '}
+                <strong>
+                  {pctWarnings.map((k) => `${k.name} (${formatPercent(percentageTotalByKitchen[k.id] ?? 0)})`).join(', ')}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onGoToSettings}
+              className="font-semibold text-[#B45309] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Sesuaikan
+            </button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto mt-0">
+          <table className="w-full text-sm border-collapse min-w-[700px]">
+            <thead>
+              <tr className="border-b border-[#CBD5E1] text-xs font-semibold text-[#334155]">
+                <th className="text-left px-5 py-3 bg-[#F1F5FA]">SHARING</th>
+                <th className="text-left px-3 py-3 bg-[#F1F5FA] w-[130px]">BULAN</th>
+                {kitchens.map((k, idx) => {
+                  const t = getKitchenTheme(k, idx);
+                  return (
+                    <th
+                      key={k.id}
+                      className="text-right px-4 py-3 border-l border-[#CBD5E1] whitespace-nowrap"
+                      style={{ backgroundColor: t.headerBg, color: t.text }}
+                    >
+                      {k.name}
+                    </th>
+                  );
+                })}
+                <th className="text-right px-5 py-3 bg-[#E0E7FF] text-[#3730A3] border-l border-[#CBD5E1] whitespace-nowrap">
+                  TOTAL
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1F5]">
+              {recipientSummaries.length === 0 ? (
+                <tr>
+                  <td colSpan={kitchens.length + 3} className="px-5 py-8 text-center text-xs text-[#64748B]">
+                    Belum ada mitra sharing terdaftar. Tambahkan mitra di menu Penerima &amp; Persentase.
+                  </td>
+                </tr>
+              ) : (
+                recipientSummaries.map((row) => (
+                  <tr key={row.recipient.id} className="hover:bg-[#F8FAFC] transition-colors">
+                    <td className="px-5 py-2.5 font-semibold text-[#0F172A] whitespace-nowrap">
+                      {row.recipient.name}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-[#475569] whitespace-nowrap">
+                      {formatMonthLabel(monthKey)}
+                    </td>
+                    {kitchens.map((k, idx) => {
+                      const t = getKitchenTheme(k, idx);
+                      const part = row.byKitchen[k.id];
+                      return (
+                        <td
+                          key={k.id}
+                          className="px-4 py-2.5 text-right border-l border-[#E2E6EC] whitespace-nowrap"
+                          style={{ backgroundColor: t.cellTint }}
+                        >
+                          {part && part.percentage > 0 ? (
+                            <div>
+                              <span className="num font-medium text-[#0F172A]">{formatRp(part.share, false)}</span>
+                              <p className="text-[11px] num font-medium" style={{ color: t.text }}>
+                                {formatPercent(part.percentage)}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-[#CBD5E1]">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-5 py-2.5 text-right num font-semibold text-[#3730A3] border-l border-[#CBD5E1] bg-[#EEF2FF]/40 whitespace-nowrap">
+                      {row.baseEntitlement > 0 ? formatRp(row.baseEntitlement, false) : '—'}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            {recipientSummaries.length > 0 && (
+              <tfoot>
+                <tr className="bg-[#CCFBF1] border-t-2 border-[#5EEAD4] font-bold text-[#0F766E]">
+                  <td className="px-5 py-3" colSpan={2}>
+                    TOTAL SHARING
+                  </td>
+                  {kitchens.map((k) => {
+                    const colSum = recipientSummaries.reduce((acc, r) => acc + (r.byKitchen[k.id]?.share ?? 0), 0);
+                    return (
+                      <td key={k.id} className="px-4 py-3 text-right num border-l border-[#5EEAD4]/60 whitespace-nowrap">
+                        {formatRp(colSum, false)}
+                      </td>
+                    );
+                  })}
+                  <td className="px-5 py-3 text-right num border-l border-[#5EEAD4] whitespace-nowrap">
+                    {formatRp(
+                      recipientSummaries.reduce((acc, r) => acc + r.baseEntitlement, 0),
+                      false,
+                    )}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
         </div>
       </div>
     </div>

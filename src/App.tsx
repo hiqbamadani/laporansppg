@@ -597,10 +597,13 @@ function AppShell() {
                         totalIncome={koperasiSummary.totalIncome}
                         totalOps={koperasiSummary.totalOps}
                         totalNetAvailable={koperasiSummary.totalNetAvailable}
+                        recipientSummaries={koperasiSummary.recipientSummaries}
+                        percentageTotalByKitchen={koperasiSummary.percentageTotalByKitchen}
                         onSaveOpsCell={koperasi.saveOpsCell}
                         onAddOpsItem={koperasi.addOpsItemRow}
                         onDeleteOpsItem={koperasi.deleteOpsItemRow}
                         onCopyPrevOps={koperasi.copyOpsFromPreviousMonth}
+                        onGoToSettings={() => setActiveTab('koperasi_settings')}
                       />
                     )}
 
