@@ -18,7 +18,7 @@ import {
 import { auth, formatAccountLabel } from './lib/firebase';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonth } from './lib/format';
 import { computeMonthlySummaries } from './lib/calculations';
-import { computeKoperasiSummary } from './lib/koperasiCalculations';
+import { computeCarryoverFromHistory, computeKoperasiSummary } from './lib/koperasiCalculations';
 import { useSppgData } from './hooks/useSppgData';
 import { useKoperasiData } from './hooks/useKoperasiData';
 import type { NavTab, TransferEntryType, TransferLog } from './types/sppg';
@@ -171,6 +171,17 @@ function AppShell() {
     [data.kitchens, data.recipients, data.allocations, data.dailyEntries, data.transfers],
   );
 
+  const koperasiCarryover = useMemo(
+    () =>
+      computeCarryoverFromHistory(
+        data.kitchens,
+        koperasi.recipients,
+        monthKey,
+        koperasi.historyBeforeMonth,
+      ),
+    [data.kitchens, koperasi.recipients, monthKey, koperasi.historyBeforeMonth],
+  );
+
   const koperasiSummary = useMemo(
     () =>
       computeKoperasiSummary(
@@ -180,6 +191,7 @@ function AppShell() {
         koperasi.incomes,
         koperasi.opsEntries,
         koperasi.transfers,
+        koperasiCarryover,
       ),
     [
       data.kitchens,
@@ -188,6 +200,7 @@ function AppShell() {
       koperasi.incomes,
       koperasi.opsEntries,
       koperasi.transfers,
+      koperasiCarryover,
     ],
   );
 

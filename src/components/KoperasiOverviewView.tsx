@@ -649,10 +649,18 @@ export function KoperasiOverviewView({
                     })}
                     <td className="px-3 py-3 text-right whitespace-nowrap">
                       {adjNet !== 0 ? (
-                        <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
-                          {adjNet > 0 ? '+' : ''}
-                          {formatRp(adjNet, false)}
-                        </span>
+                        <div>
+                          <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                            {adjNet > 0 ? '+' : ''}
+                            {formatRp(adjNet, false)}
+                          </span>
+                          {row.carryover !== undefined && row.carryover !== 0 && (
+                            <p className="text-[10px] text-[#64748B]">
+                              {row.carryover > 0 ? 'kurang' : 'lebih'}{' '}
+                              {row.carryoverSourceMonth ? formatMonthLabel(row.carryoverSourceMonth) : 'bln lalu'}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-[#CBD5E1]">—</span>
                       )}
@@ -700,7 +708,10 @@ export function KoperasiOverviewView({
                 ))}
                 <td className="px-3 py-3.5 text-right num whitespace-nowrap">
                   {(() => {
-                    const netAdj = totalNetEntitlement - Math.max(0, totalNetAvailable);
+                    const netAdj = recipientSummaries.reduce(
+                      (acc, r) => acc + (r.adjustmentAdd - r.adjustmentSub),
+                      0,
+                    );
                     if (netAdj === 0) return '—';
                     return `${netAdj > 0 ? '+' : ''}${formatRp(netAdj, false)}`;
                   })()}
@@ -805,10 +816,18 @@ export function KoperasiOverviewView({
                     })}
                     <td className="px-3 py-3 text-right whitespace-nowrap">
                       {adjNet !== 0 ? (
-                        <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
-                          {adjNet > 0 ? '+' : ''}
-                          {formatRp(adjNet, false)}
-                        </span>
+                        <div>
+                          <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                            {adjNet > 0 ? '+' : ''}
+                            {formatRp(adjNet, false)}
+                          </span>
+                          {row.carryover !== undefined && row.carryover !== 0 && (
+                            <p className="text-[10px] text-[#64748B]">
+                              {row.carryover > 0 ? 'kurang' : 'lebih'}{' '}
+                              {row.carryoverSourceMonth ? formatMonthLabel(row.carryoverSourceMonth) : 'bln lalu'}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-[#CBD5E1]">—</span>
                       )}
@@ -859,7 +878,10 @@ export function KoperasiOverviewView({
                 ))}
                 <td className="px-3 py-3.5 text-right num whitespace-nowrap">
                   {(() => {
-                    const netAdj = opsIncentiveTotals.totalNetEntitlement - opsIncentiveTotals.totalBase;
+                    const netAdj = opsIncentiveSummaries.reduce(
+                      (acc, r) => acc + (r.adjustmentAdd - r.adjustmentSub),
+                      0,
+                    );
                     if (netAdj === 0) return '—';
                     return `${netAdj > 0 ? '+' : ''}${formatRp(netAdj, false)}`;
                   })()}

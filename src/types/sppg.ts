@@ -186,6 +186,8 @@ export interface RecipientSummary {
   transferred: number;
   remaining: number;
   transferCount: number;
+  carryover?: number;
+  carryoverSourceMonth?: string;
   status: 'lunas' | 'sebagian' | 'belum' | 'lebih' | 'kosong';
 }
 

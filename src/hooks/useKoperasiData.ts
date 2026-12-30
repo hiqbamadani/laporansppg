@@ -33,6 +33,14 @@ import {
   DEFAULT_KOPERASI_OPS_ITEMS,
   seedNov2026MaintenanceItems,
 } from '../lib/koperasiSeed';
+import type { KoperasiHistoryData } from '../lib/koperasiCalculations';
+
+const EMPTY_HISTORY: KoperasiHistoryData = {
+  incomes: [],
+  opsEntries: [],
+  allocations: [],
+  transfers: [],
+};
 
 export function useKoperasiData(uid: string | undefined, monthKey: string, enabled: boolean) {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
@@ -41,6 +49,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
   const [opsEntries, setOpsEntries] = useState<KoperasiOps[]>([]);
   const [maintenanceItems, setMaintenanceItems] = useState<KoperasiMaintenance[]>([]);
   const [transfers, setTransfers] = useState<TransferLog[]>([]);
+  const [historyBeforeMonth, setHistoryBeforeMonth] = useState<KoperasiHistoryData>(EMPTY_HISTORY);
   const [hasLoadedBase, setHasLoadedBase] = useState(false);
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -170,6 +179,45 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     };
   }, [uid, monthKey, enabled, retryNonce, captureError]);
 
+  // 3. Load historical months (< monthKey) for automatic carryover into Tambahan / Kurang
+  useEffect(() => {
+    if (!uid || !enabled) return;
+    let cancelled = false;
+
+    const loadPriorHistory = async () => {
+      try {
+        const [incSnap, opsSnap, allocSnap, txSnap] = await Promise.all([
+          getDocs(query(collection(db, `users/${uid}/koperasiIncomes`), where('ownerId', '==', uid), limit(1000))),
+          getDocs(query(collection(db, `users/${uid}/koperasiOps`), where('ownerId', '==', uid), limit(1500))),
+          getDocs(query(collection(db, `users/${uid}/koperasiAllocations`), where('ownerId', '==', uid), limit(1000))),
+          getDocs(query(collection(db, `users/${uid}/koperasiTransfers`), where('ownerId', '==', uid), limit(1000))),
+        ]);
+        if (cancelled) return;
+        setHistoryBeforeMonth({
+          incomes: incSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<KoperasiIncome, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          opsEntries: opsSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<KoperasiOps, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          allocations: allocSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Allocation, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          transfers: txSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<TransferLog, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+        });
+      } catch (error) {
+        console.error('Failed to load prior Koperasi history for carryover:', error);
+      }
+    };
+
+    void loadPriorHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, monthKey, enabled, retryNonce]);
+
   // Reset when signed out
   useEffect(() => {
     if (!uid) {
@@ -179,6 +227,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
       setOpsEntries([]);
       setMaintenanceItems([]);
       setTransfers([]);
+      setHistoryBeforeMonth(EMPTY_HISTORY);
       setHasLoadedBase(false);
       setLoadError(null);
     }
@@ -889,6 +938,7 @@ export function useKoperasiData(uid: string | undefined, monthKey: string, enabl
     opsEntries,
     maintenanceItems,
     transfers,
+    historyBeforeMonth,
     hasLoadedBase,
     loadingMonth,
     loadError,
