@@ -27,6 +27,13 @@ import type {
 import { clampStr, LIMITS, sanitizeId } from '../types/sppg';
 import { shiftMonth } from '../lib/format';
 import { createDefaultAllocationsForMonth } from '../lib/seedData';
+import type { SppgHistoryData } from '../lib/calculations';
+
+const EMPTY_HISTORY: SppgHistoryData = {
+  allocations: [],
+  dailyEntries: [],
+  transfers: [],
+};
 
 export function useSppgData(uid: string | undefined, monthKey: string) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -36,6 +43,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [dailyEntries, setDailyEntries] = useState<DailyEntry[]>([]);
   const [transfers, setTransfers] = useState<TransferLog[]>([]);
+  const [historyBeforeMonth, setHistoryBeforeMonth] = useState<SppgHistoryData>(EMPTY_HISTORY);
   const [loadingMonth, setLoadingMonth] = useState(true);
   const [hasLoadedBase, setHasLoadedBase] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -67,6 +75,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       setAllocations([]);
       setDailyEntries([]);
       setTransfers([]);
+      setHistoryBeforeMonth(EMPTY_HISTORY);
       setHasLoadedBase(false);
       setLoadError(null);
       return;
@@ -189,6 +198,41 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       unsubT();
     };
   }, [uid, monthKey, retryNonce, captureError]);
+
+  // 4. Load historical months (< monthKey) for automatic carryover into Tambahan / Kurang
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+
+    const loadPriorHistory = async () => {
+      try {
+        const [allocSnap, dailySnap, txSnap] = await Promise.all([
+          getDocs(query(collection(db, `users/${uid}/allocations`), where('ownerId', '==', uid), limit(1000))),
+          getDocs(query(collection(db, `users/${uid}/dailyEntries`), where('ownerId', '==', uid), limit(1500))),
+          getDocs(query(collection(db, `users/${uid}/transfers`), where('ownerId', '==', uid), limit(1000))),
+        ]);
+        if (cancelled) return;
+        setHistoryBeforeMonth({
+          allocations: allocSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Allocation, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          dailyEntries: dailySnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<DailyEntry, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          transfers: txSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<TransferLog, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+        });
+      } catch (error) {
+        console.error('Failed to load prior SPPG history for carryover:', error);
+      }
+    };
+
+    void loadPriorHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, monthKey, retryNonce]);
 
   const refreshProfile = useCallback(async () => {
     if (!uid) return;
@@ -584,6 +628,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
     allocations,
     dailyEntries,
     transfers,
+    historyBeforeMonth,
     refreshProfile,
     saveDailyEntry,
     saveTransfer,

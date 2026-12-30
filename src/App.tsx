@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { auth, formatAccountLabel } from './lib/firebase';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonth } from './lib/format';
-import { computeMonthlySummaries } from './lib/calculations';
+import { computeMonthlySummaries, computeSppgCarryoverFromHistory } from './lib/calculations';
 import { computeCarryoverFromHistory, computeKoperasiSummary } from './lib/koperasiCalculations';
 import { useSppgData } from './hooks/useSppgData';
 import { useKoperasiData } from './hooks/useKoperasiData';
@@ -158,6 +158,17 @@ function AppShell() {
   const data = useSppgData(user?.uid, monthKey);
   const koperasi = useKoperasiData(user?.uid, monthKey, koperasiVisited || isKoperasiTab);
 
+  const sppgCarryover = useMemo(
+    () =>
+      computeSppgCarryoverFromHistory(
+        data.kitchens,
+        data.recipients,
+        monthKey,
+        data.historyBeforeMonth,
+      ),
+    [data.kitchens, data.recipients, monthKey, data.historyBeforeMonth],
+  );
+
   // Auto-open November 2026 only when user chooses sample setup
   const summary = useMemo(
     () =>
@@ -167,8 +178,9 @@ function AppShell() {
         data.allocations,
         data.dailyEntries,
         data.transfers,
+        sppgCarryover,
       ),
-    [data.kitchens, data.recipients, data.allocations, data.dailyEntries, data.transfers],
+    [data.kitchens, data.recipients, data.allocations, data.dailyEntries, data.transfers, sppgCarryover],
   );
 
   const koperasiCarryover = useMemo(

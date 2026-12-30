@@ -7,12 +7,25 @@ import type {
   TransferLog,
 } from '../types/sppg';
 
+export interface SppgHistoryData {
+  allocations: Allocation[];
+  dailyEntries: DailyEntry[];
+  transfers: TransferLog[];
+}
+
+export interface SppgCarryoverEntry {
+  total: number; // + = kurang bayar (ditambahkan ke bulan berikutnya), - = lebih bayar (dikurangi di bulan berikutnya)
+  byKitchen: Record<string, number>;
+  sourceMonth: string;
+}
+
 export function computeMonthlySummaries(
   kitchens: Kitchen[],
   recipients: Recipient[],
   allocations: Allocation[],
   dailyEntries: DailyEntry[],
   transfers: TransferLog[],
+  carryover?: Record<string, SppgCarryoverEntry>,
 ): {
   revenueByKitchen: Record<string, { pmTotal: number; amountTotal: number; activeDays: number }>;
   totalPm: number;
@@ -127,6 +140,39 @@ export function computeMonthlySummaries(
     }
   }
 
+  // Apply automatic carryover from previous months into Tambahan / Kurang
+  if (carryover) {
+    for (const [recId, c] of Object.entries(carryover)) {
+      const recSummary = summaryMap.get(recId);
+      if (!recSummary || c.total === 0) continue;
+      recSummary.carryover = c.total;
+      recSummary.carryoverSourceMonth = c.sourceMonth;
+      if (c.total > 0) {
+        recSummary.adjustmentAdd += c.total;
+      } else {
+        recSummary.adjustmentSub += Math.abs(c.total);
+      }
+      for (const [kId, kAmt] of Object.entries(c.byKitchen)) {
+        if (kAmt === 0) continue;
+        if (!recSummary.byKitchen[kId]) {
+          recSummary.byKitchen[kId] = {
+            percentage: 0,
+            share: 0,
+            adjustmentAdd: 0,
+            adjustmentSub: 0,
+            transferred: 0,
+            remaining: 0,
+          };
+        }
+        if (kAmt > 0) {
+          recSummary.byKitchen[kId].adjustmentAdd += kAmt;
+        } else {
+          recSummary.byKitchen[kId].adjustmentSub += Math.abs(kAmt);
+        }
+      }
+    }
+  }
+
   let totalNetEntitlement = 0;
   let totalTransferred = 0;
   let totalRemaining = 0;
@@ -139,12 +185,12 @@ export function computeMonthlySummaries(
     const netEntitlement = s.baseEntitlement + s.adjustmentAdd - s.adjustmentSub;
     const remaining = netEntitlement - s.transferred;
     let status: RecipientSummary['status'] = 'kosong';
-    if (netEntitlement <= 0 && s.transferred <= 0) {
+    if (remaining < 0) {
+      status = 'lebih';
+    } else if (netEntitlement <= 0 && s.transferred <= 0) {
       status = 'kosong';
     } else if (remaining === 0 && netEntitlement > 0) {
       status = 'lunas';
-    } else if (remaining < 0) {
-      status = 'lebih';
     } else if (s.transferred > 0) {
       status = 'sebagian';
     } else {
@@ -176,4 +222,68 @@ export function computeMonthlySummaries(
     allocationsByKitchen,
     percentageTotalByKitchen,
   };
+}
+
+export function computeSppgCarryoverFromHistory(
+  kitchens: Kitchen[],
+  recipients: Recipient[],
+  targetMonthKey: string,
+  history: SppgHistoryData,
+): Record<string, SppgCarryoverEntry> {
+  const monthSet = new Set<string>();
+  for (const item of history.allocations) if (item.monthKey < targetMonthKey) monthSet.add(item.monthKey);
+  for (const item of history.dailyEntries) if (item.monthKey < targetMonthKey) monthSet.add(item.monthKey);
+  for (const item of history.transfers) if (item.monthKey < targetMonthKey) monthSet.add(item.monthKey);
+
+  const months = Array.from(monthSet).sort();
+  if (months.length === 0) return {};
+
+  const carry: Record<string, SppgCarryoverEntry> = {};
+
+  for (const mKey of months) {
+    const mAllocs = history.allocations.filter((a) => a.monthKey === mKey);
+    const mDaily = history.dailyEntries.filter((d) => d.monthKey === mKey);
+    const mTxs = history.transfers.filter((t) => t.monthKey === mKey);
+
+    const mSummary = computeMonthlySummaries(kitchens, recipients, mAllocs, mDaily, mTxs, carry);
+    const nextCarry: Record<string, SppgCarryoverEntry> = {};
+
+    for (const s of mSummary.recipientSummaries) {
+      if (s.remaining === 0) continue;
+      const recId = s.recipient.id;
+      const prev = carry[recId];
+      const recTxs = mTxs.filter((tx) => tx.recipientId === recId);
+      const hasAllScopeTx = recTxs.some((tx) => !tx.kitchenScope || tx.kitchenScope === 'all');
+      const prevKitchenSum = prev
+        ? Object.values(prev.byKitchen).reduce((acc, v) => acc + v, 0)
+        : 0;
+      const prevKitchenClean = !prev || prevKitchenSum === prev.total;
+
+      const byKitchen: Record<string, number> = {};
+      if (!hasAllScopeTx && prevKitchenClean) {
+        let sum = 0;
+        for (const [kId, part] of Object.entries(s.byKitchen)) {
+          if (part.remaining !== 0) {
+            byKitchen[kId] = part.remaining;
+            sum += part.remaining;
+          }
+        }
+        if (sum !== s.remaining) {
+          for (const kId of Object.keys(byKitchen)) delete byKitchen[kId];
+        }
+      }
+
+      const hadActivity = s.baseEntitlement > 0 || s.transferred > 0 || recTxs.length > 0;
+      nextCarry[recId] = {
+        total: s.remaining,
+        byKitchen,
+        sourceMonth: hadActivity ? mKey : prev?.sourceMonth || mKey,
+      };
+    }
+
+    for (const k of Object.keys(carry)) delete carry[k];
+    Object.assign(carry, nextCarry);
+  }
+
+  return carry;
 }

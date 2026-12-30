@@ -23,7 +23,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { DailyEntry, Kitchen, RecipientSummary, TransferEntryType } from '../types/sppg';
-import { formatDateShort, formatNumber, formatPercent, formatRp, getDayName } from '../lib/format';
+import { formatDateShort, formatMonthLabel, formatNumber, formatPercent, formatRp, getDayName } from '../lib/format';
 import { CHART_STATUS_COLORS, getKitchenTheme } from '../lib/theme';
 
 interface OverviewViewProps {
@@ -810,7 +810,7 @@ export function OverviewView({
           <div>
             <h2 className="text-sm font-semibold text-[#0F172A]">Rincian Hak &amp; Status Transfer Penerima</h2>
             <p className="text-xs text-[#64748B] mt-0.5">
-              Akumulasi hak dari seluruh dapur, ditambah atau dikurangi penyesuaian manual, dibandingkan total transfer masuk.
+              Akumulasi hak dari seluruh dapur, ditambah atau dikurangi penyesuaian otomatis bulan sebelumnya &amp; manual, dibandingkan total transfer masuk.
             </p>
           </div>
           <button
@@ -884,10 +884,18 @@ export function OverviewView({
                     })}
                     <td className="px-3 py-3 text-right whitespace-nowrap">
                       {adjNet !== 0 ? (
-                        <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
-                          {adjNet > 0 ? '+' : ''}
-                          {formatRp(adjNet, false)}
-                        </span>
+                        <div>
+                          <span className={`num text-xs font-semibold ${adjNet > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                            {adjNet > 0 ? '+' : ''}
+                            {formatRp(adjNet, false)}
+                          </span>
+                          {row.carryover !== undefined && row.carryover !== 0 && (
+                            <p className="text-[10px] text-[#64748B]">
+                              {row.carryover > 0 ? 'kurang' : 'lebih'}{' '}
+                              {row.carryoverSourceMonth ? formatMonthLabel(row.carryoverSourceMonth) : 'bln lalu'}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-[#CBD5E1]">—</span>
                       )}
@@ -931,7 +939,10 @@ export function OverviewView({
                 ))}
                 <td className="px-3 py-3.5 text-right num whitespace-nowrap">
                   {(() => {
-                    const netAdj = totalNetEntitlement - totalRevenue;
+                    const netAdj = recipientSummaries.reduce(
+                      (acc, r) => acc + (r.adjustmentAdd - r.adjustmentSub),
+                      0,
+                    );
                     if (netAdj === 0) return '—';
                     return `${netAdj > 0 ? '+' : ''}${formatRp(netAdj, false)}`;
                   })()}
