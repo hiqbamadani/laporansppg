@@ -107,6 +107,7 @@ export function KoperasiOpsView({
   const [selectedOpsKey, setSelectedOpsKey] = useState('');
   const [newOpsType, setNewOpsType] = useState<KoperasiCalcType>('percent');
   const [newOpsDefault, setNewOpsDefault] = useState('');
+  const [newOpsManualRp, setNewOpsManualRp] = useState('');
   const [addingOps, setAddingOps] = useState(false);
   const [copyMsg, setCopyMsg] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -125,6 +126,7 @@ export function KoperasiOpsView({
     const preset = DEFAULT_KOPERASI_OPS_ITEMS.find((i) => i.itemKey === itemKey);
     if (!preset) return;
     setNewOpsType(preset.calcType);
+    setNewOpsManualRp('');
     setNewOpsDefault(
       preset.defaultValue > 0
         ? preset.calcType === 'percent'
@@ -156,9 +158,12 @@ export function KoperasiOpsView({
     if (!activeOpsMeta) return;
     setAddingOps(true);
     try {
-      const effectiveType = activeOpsMeta.calcType;
-      const effectiveDefault =
-        newOpsDefault.trim() !== ''
+      const manualNominal = parseNumericInput(newOpsManualRp);
+      const useManualFixed = activeOpsMeta.calcType === 'percent' && manualNominal > 0;
+      const effectiveType: KoperasiCalcType = useManualFixed ? 'fixed' : activeOpsMeta.calcType;
+      const effectiveDefault = useManualFixed
+        ? manualNominal
+        : newOpsDefault.trim() !== ''
           ? effectiveType === 'percent'
             ? parsePct(newOpsDefault)
             : parseNumericInput(newOpsDefault)
@@ -174,6 +179,7 @@ export function KoperasiOpsView({
       );
       setSelectedOpsKey('');
       setNewOpsDefault('');
+      setNewOpsManualRp('');
     } finally {
       setAddingOps(false);
     }
@@ -573,18 +579,29 @@ export function KoperasiOpsView({
               </select>
               <span
                 className={`inline-flex items-center h-9 px-3 text-xs font-medium rounded-lg border ${
-                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
+                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent' && parseNumericInput(newOpsManualRp) === 0
                     ? 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]'
                     : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]'
                 }`}
               >
-                {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'Persentase (%)' : 'Nominal Tetap (Rp)'}
+                {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' && parseNumericInput(newOpsManualRp) === 0
+                  ? 'Persentase (%)'
+                  : 'Nominal Tetap (Rp)'}
               </span>
               <input
                 type="text"
                 inputMode={(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'decimal' : 'numeric'}
                 value={newOpsDefault}
-                onChange={(e) => setNewOpsDefault(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if ((activeOpsMeta?.calcType ?? newOpsType) === 'percent') {
+                    setNewOpsDefault(val);
+                    if (val.trim() !== '') setNewOpsManualRp('');
+                  } else {
+                    const n = parseNumericInput(val);
+                    setNewOpsDefault(n > 0 ? formatRp(n, false) : '');
+                  }
+                }}
                 placeholder={
                   (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
                     ? `Default: ${activeOpsMeta?.defaultValue ?? 0}%`
@@ -592,6 +609,21 @@ export function KoperasiOpsView({
                 }
                 className="h-9 w-36 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
               />
+              {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' && (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={newOpsManualRp}
+                  onChange={(e) => {
+                    const n = parseNumericInput(e.target.value);
+                    setNewOpsManualRp(n > 0 ? formatRp(n, false) : '');
+                    if (n > 0) setNewOpsDefault('');
+                  }}
+                  placeholder="Nominal manual (Rp)"
+                  aria-label="Nominal manual (Rp)"
+                  className="h-9 w-44 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+                />
+              )}
               <button
                 onClick={() => void handleAddOpsRow()}
                 disabled={!activeOpsMeta || addingOps}
