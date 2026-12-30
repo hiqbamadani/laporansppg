@@ -721,12 +721,12 @@ export function KoperasiOverviewView({
         </div>
       </div>
 
-      {/* Transfer Insentif Operasional (KA SPPG, AG, AK, Aslap) Table */}
+      {/* Transfer Insentif & Tim Operasional Table */}
       <div className="bg-white border border-[#DCE3EE] rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[#DCE3EE] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-[#0F172A]">
-              Detail Transfer Insentif Operasional (KA SPPG, AG, AK, Aslap)
+              Detail Transfer Insentif &amp; Tim Operasional (KA SPPG, AG, AK, Aslap, Tim Ops)
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
               Dihitung dari persentase Pemasukan Koperasi dan dapat dicatat transfernya seperti Mitra Sharing

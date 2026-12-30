@@ -19,6 +19,7 @@ export const KOPERASI_OPS_INCENTIVE_DEFS: {
   { id: 'insentif_ag', name: 'Insentif AG', roleLabel: 'Insentif Operasional', sortOrder: 102 },
   { id: 'insentif_ak', name: 'Insentif AK', roleLabel: 'Insentif Operasional', sortOrder: 103 },
   { id: 'insentif_aslap', name: 'Insentif Aslap', roleLabel: 'Insentif Operasional', sortOrder: 104 },
+  { id: 'tim_operasional', name: 'Tim Operasional', roleLabel: 'Tim Operasional', sortOrder: 105 },
 ];
 
 export const KOPERASI_OPS_INCENTIVE_KEYS = new Set(KOPERASI_OPS_INCENTIVE_DEFS.map((d) => d.id));
