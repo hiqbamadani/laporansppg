@@ -17,6 +17,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
   Allocation,
+  BgnFund,
   DailyEntry,
   Kitchen,
   Recipient,
@@ -43,6 +44,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [dailyEntries, setDailyEntries] = useState<DailyEntry[]>([]);
   const [transfers, setTransfers] = useState<TransferLog[]>([]);
+  const [bgnFunds, setBgnFunds] = useState<BgnFund[]>([]);
   const [historyBeforeMonth, setHistoryBeforeMonth] = useState<SppgHistoryData>(EMPTY_HISTORY);
   const [loadingMonth, setLoadingMonth] = useState(true);
   const [hasLoadedBase, setHasLoadedBase] = useState(false);
@@ -75,6 +77,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       setAllocations([]);
       setDailyEntries([]);
       setTransfers([]);
+      setBgnFunds([]);
       setHistoryBeforeMonth(EMPTY_HISTORY);
       setHasLoadedBase(false);
       setLoadError(null);
@@ -148,8 +151,9 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
     let gotA = false;
     let gotD = false;
     let gotT = false;
+    let gotB = false;
     const markDone = () => {
-      if (gotA && gotD && gotT) setLoadingMonth(false);
+      if (gotA && gotD && gotT && gotB) setLoadingMonth(false);
     };
 
     const allocPath = `users/${uid}/allocations`;
@@ -192,10 +196,25 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       (error) => captureError(error, OperationType.LIST, txPath),
     );
 
+    const bgnPath = `users/${uid}/bgnFunds`;
+    const unsubB = onSnapshot(
+      query(collection(db, bgnPath), where('ownerId', '==', uid), where('monthKey', '==', monthKey), limit(300)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<BgnFund, 'id'>) }))
+          .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
+        setBgnFunds(list);
+        gotB = true;
+        markDone();
+      },
+      (error) => captureError(error, OperationType.LIST, bgnPath),
+    );
+
     return () => {
       unsubA();
       unsubD();
       unsubT();
+      unsubB();
     };
   }, [uid, monthKey, retryNonce, captureError]);
 
@@ -360,6 +379,67 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
       const path = `users/${uid}/transfers/${transferId}`;
       try {
         await deleteDoc(doc(db, 'users', uid, 'transfers', transferId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [uid],
+  );
+
+  const saveBgnFund = useCallback(
+    async (payload: {
+      id?: string;
+      date: string;
+      kitchenId: string;
+      description: string;
+      amount: number;
+      note: string;
+    }) => {
+      if (!uid) return;
+      const entryId = payload.id || `bgn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const path = `users/${uid}/bgnFunds/${entryId}`;
+      const cleanMonthKey = payload.date.slice(0, 7);
+      const cleanAmount = Math.max(1, Math.min(LIMITS.AMOUNT_MAX, Math.round(payload.amount)));
+      const cleanDesc = clampStr(payload.description, LIMITS.BGN_DESC_MAX);
+      const cleanNote = clampStr(payload.note, LIMITS.NOTE_MAX);
+
+      try {
+        if (payload.id) {
+          await updateDoc(doc(db, 'users', uid, 'bgnFunds', entryId), {
+            monthKey: cleanMonthKey,
+            date: payload.date,
+            kitchenId: payload.kitchenId,
+            description: cleanDesc,
+            amount: cleanAmount,
+            note: cleanNote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(doc(db, 'users', uid, 'bgnFunds', entryId), {
+            ownerId: uid,
+            monthKey: cleanMonthKey,
+            date: payload.date,
+            kitchenId: payload.kitchenId,
+            description: cleanDesc,
+            amount: cleanAmount,
+            note: cleanNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [uid],
+  );
+
+  const deleteBgnFund = useCallback(
+    async (entryId: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/bgnFunds/${entryId}`;
+      try {
+        await deleteDoc(doc(db, 'users', uid, 'bgnFunds', entryId));
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, path);
       }
@@ -628,11 +708,14 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
     allocations,
     dailyEntries,
     transfers,
+    bgnFunds,
     historyBeforeMonth,
     refreshProfile,
     saveDailyEntry,
     saveTransfer,
     deleteTransfer,
+    saveBgnFund,
+    deleteBgnFund,
     saveRecipient,
     deleteRecipient,
     saveKitchen,

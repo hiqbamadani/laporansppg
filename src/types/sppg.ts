@@ -6,6 +6,7 @@ export type NavTab =
   | 'overview'
   | 'daily'
   | 'transfers'
+  | 'bgn_funds'
   | 'settings'
   | 'koperasi_overview'
   | 'koperasi_income'
@@ -29,6 +30,7 @@ export const LIMITS = {
   DAILY_NOTE_MAX: 200,
   MAINTENANCE_DESC_MAX: 160,
   MAINTENANCE_UNIT_MAX: 40,
+  BGN_DESC_MAX: 160,
   RATE_MAX: 1_000_000,
   PM_MAX: 1_000_000,
   AMOUNT_MAX: 100_000_000_000,
@@ -162,6 +164,19 @@ export interface KoperasiMaintenance {
   unitPrice: number;
   total: number;
   sortOrder: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface BgnFund {
+  id: string;
+  ownerId: string;
+  monthKey: string;
+  date: string; // YYYY-MM-DD
+  kitchenId: string;
+  description: string;
+  amount: number;
+  note: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

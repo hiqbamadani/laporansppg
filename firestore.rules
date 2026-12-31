@@ -151,6 +151,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBgnFund(data, userId) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidMonthKey(data.monthKey)
+        && isValidDateStr(data.date)
+        && isValidId(data.kitchenId)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000000
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- /users/{userId} ----
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwnerPath(userId);
@@ -453,6 +465,30 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'category', 'description', 'qty', 'unit', 'unitPrice', 'total', 'sortOrder', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwnerPath(userId);
+      }
+
+      // ---- /users/{userId}/bgnFunds/{entryId} ----
+      match /bgnFunds/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwnerPath(userId);
+        allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(entryId)
+          && isOwnerPath(userId)
+          && isValidBgnFund(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'monthKey', 'date', 'kitchenId', 'description', 'amount', 'note', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'monthKey', 'date', 'kitchenId', 'description', 'amount', 'note', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(entryId)
+          && isOwnerPath(userId)
+          && isValidBgnFund(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'date', 'kitchenId', 'description', 'amount', 'note', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwnerPath(userId);
       }
     }
   }

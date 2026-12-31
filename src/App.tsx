@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
   ArrowLeftRight,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Landmark,
@@ -28,6 +29,7 @@ import { EmptySetup } from './components/EmptySetup';
 import { OverviewView } from './components/OverviewView';
 import { DailyLedgerView } from './components/DailyLedgerView';
 import { TransfersView } from './components/TransfersView';
+import { BgnFundsView } from './components/BgnFundsView';
 import { SettingsView } from './components/SettingsView';
 import { TransferModal } from './components/TransferModal';
 import { KoperasiEmptySetup } from './components/KoperasiEmptySetup';
@@ -64,6 +66,13 @@ const SPPG_NAV_ITEMS: NavItemDef[] = [
     icon: ArrowLeftRight,
     activeClass: 'bg-[#D1FAE5] text-[#047857] border border-[#6EE7B7] shadow-xs',
     iconColor: 'text-[#10B981]',
+  },
+  {
+    id: 'bgn_funds',
+    label: 'Dana dari BGN',
+    icon: Building2,
+    activeClass: 'bg-[#E0E7FF] text-[#3730A3] border border-[#A5B4FC] shadow-xs',
+    iconColor: 'text-[#4F46E5]',
   },
   {
     id: 'settings',
@@ -116,6 +125,7 @@ const PAGE_TITLES: Record<NavTab, string> = {
   overview: 'Ringkasan Bulanan',
   daily: 'Pendapatan Harian',
   transfers: 'Jadwal & Riwayat Transfer',
+  bgn_funds: 'Dana dari BGN · Rekening Yayasan',
   settings: 'Penerima & Persentase',
   koperasi_overview: 'Koperasi · Ringkasan Bulanan',
   koperasi_income: 'Koperasi · Pemasukan Bulan',
@@ -528,6 +538,16 @@ function AppShell() {
                   onAdd={(type) => openTransferModal({ domain: 'sppg', entryType: type })}
                   onEdit={(tx) => openTransferModal({ domain: 'sppg', editing: tx })}
                   onDelete={data.deleteTransfer}
+                />
+              )}
+
+              {activeTab === 'bgn_funds' && (
+                <BgnFundsView
+                  monthKey={monthKey}
+                  kitchens={data.kitchens}
+                  bgnFunds={data.bgnFunds}
+                  onSave={data.saveBgnFund}
+                  onDelete={data.deleteBgnFund}
                 />
               )}
 
