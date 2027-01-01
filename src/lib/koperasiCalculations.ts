@@ -28,12 +28,14 @@ export interface KoperasiOpsRow {
   itemKey: string;
   name: string;
   calcType: KoperasiCalcType;
+  isMixed?: boolean;
   sortOrder: number;
   note: string;
   byKitchen: Record<
     string,
     {
       docId?: string;
+      calcType: KoperasiCalcType;
       value: number; // percent or fixed Rp
       computedAmount: number;
       note: string;
@@ -131,6 +133,7 @@ export function computeKoperasiSummary(
       op.calcType === 'percent' ? Math.round((baseIncome * op.value) / 100) : Math.round(op.value);
     row.byKitchen[op.kitchenId] = {
       docId: op.id,
+      calcType: op.calcType,
       value: op.value,
       computedAmount,
       note: op.note,
@@ -152,11 +155,21 @@ export function computeKoperasiSummary(
   let totalOps = 0;
   for (const row of opsRows) {
     let rowSum = 0;
+    let hasPercent = false;
+    let hasFixed = false;
     for (const k of kitchens) {
-      const amt = row.byKitchen[k.id]?.computedAmount ?? 0;
+      const cell = row.byKitchen[k.id];
+      const amt = cell?.computedAmount ?? 0;
+      if (cell) {
+        if (cell.calcType === 'percent') hasPercent = true;
+        else hasFixed = true;
+      }
       rowSum += amt;
       opsTotalByKitchen[k.id] = (opsTotalByKitchen[k.id] ?? 0) + amt;
     }
+    row.isMixed = hasPercent && hasFixed;
+    if (hasFixed && !hasPercent) row.calcType = 'fixed';
+    else if (hasPercent && !hasFixed) row.calcType = 'percent';
     row.totalAmount = rowSum;
     totalOps += rowSum;
   }
@@ -376,7 +389,7 @@ export function computeKoperasiSummary(
     for (const k of kitchens) {
       const cell = row?.byKitchen[k.id];
       const share = cell?.computedAmount ?? 0;
-      const pct = row?.calcType === 'percent' ? cell?.value ?? 0 : 0;
+      const pct = cell?.calcType === 'percent' ? cell?.value ?? 0 : 0;
       byKitchen[k.id] = {
         percentage: pct,
         share,

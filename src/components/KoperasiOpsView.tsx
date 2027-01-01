@@ -107,6 +107,7 @@ export function KoperasiOpsView({
   const [selectedOpsKey, setSelectedOpsKey] = useState('');
   const [newOpsType, setNewOpsType] = useState<KoperasiCalcType>('percent');
   const [newOpsDefault, setNewOpsDefault] = useState('');
+  const [newOpsManualRp, setNewOpsManualRp] = useState('');
   const [addingOps, setAddingOps] = useState(false);
   const [copyMsg, setCopyMsg] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -125,6 +126,7 @@ export function KoperasiOpsView({
     const preset = DEFAULT_KOPERASI_OPS_ITEMS.find((i) => i.itemKey === itemKey);
     if (!preset) return;
     setNewOpsType(preset.calcType);
+    setNewOpsManualRp('');
     setNewOpsDefault(
       preset.defaultValue > 0
         ? preset.calcType === 'percent'
@@ -135,20 +137,22 @@ export function KoperasiOpsView({
   };
 
   const commitOpsEdit = async (row: KoperasiOpsRow, kitchen: Kitchen, rawValue: string) => {
-    const currentVal = row.byKitchen[kitchen.id]?.value ?? 0;
-    const nextVal = row.calcType === 'percent' ? parsePct(rawValue) : parseNumericInput(rawValue);
+    const cell = row.byKitchen[kitchen.id];
+    const currentAmount = cell?.computedAmount ?? 0;
+    const nextVal = parseNumericInput(rawValue);
     setEditingOps(null);
-    if (nextVal === currentVal) return;
+    if (cell?.calcType === 'fixed' && nextVal === cell.value) return;
+    if (cell?.calcType === 'percent' && nextVal === currentAmount) return;
 
     await onSaveOpsCell(
       monthKey,
       kitchen.id,
       row.itemKey,
       row.name,
-      row.calcType,
+      'fixed',
       nextVal,
       row.sortOrder,
-      row.byKitchen[kitchen.id]?.note || '',
+      cell?.note || '',
     );
   };
 
@@ -156,9 +160,12 @@ export function KoperasiOpsView({
     if (!activeOpsMeta) return;
     setAddingOps(true);
     try {
-      const effectiveType = activeOpsMeta.calcType;
-      const effectiveDefault =
-        newOpsDefault.trim() !== ''
+      const manualNominal = parseNumericInput(newOpsManualRp);
+      const useManualFixed = activeOpsMeta.calcType === 'percent' && manualNominal > 0;
+      const effectiveType: KoperasiCalcType = useManualFixed ? 'fixed' : activeOpsMeta.calcType;
+      const effectiveDefault = useManualFixed
+        ? manualNominal
+        : newOpsDefault.trim() !== ''
           ? effectiveType === 'percent'
             ? parsePct(newOpsDefault)
             : parseNumericInput(newOpsDefault)
@@ -174,6 +181,7 @@ export function KoperasiOpsView({
       );
       setSelectedOpsKey('');
       setNewOpsDefault('');
+      setNewOpsManualRp('');
     } finally {
       setAddingOps(false);
     }
@@ -199,7 +207,7 @@ export function KoperasiOpsView({
     ];
     const body = opsRows.map((r) => [
       r.name,
-      r.calcType === 'percent' ? 'Persen' : 'Tetap',
+      r.isMixed ? 'Campuran' : r.calcType === 'percent' ? 'Persen' : 'Tetap',
       ...kitchens.map((k) => r.byKitchen[k.id]?.computedAmount ?? 0),
       r.totalAmount,
     ]);
@@ -299,7 +307,7 @@ export function KoperasiOpsView({
               Operasional dari Pendapatan Koperasi — {formatMonthLabel(monthKey)}
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
-              Klik angka untuk mengubah persentase (%) atau nominal tetap (Rp). Pos Maintenance Sarpras &amp; Gedung otomatis mengikuti rincian di sub-tab <strong>Maintenance Sarpras/Gedung</strong>.
+              Klik angka untuk langsung mengubah nominal (Rp) setiap dapur. Pos Maintenance Sarpras &amp; Gedung otomatis mengikuti rincian di sub-tab <strong>Maintenance Sarpras/Gedung</strong>.
             </p>
           </div>
 
@@ -411,13 +419,15 @@ export function KoperasiOpsView({
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <span
-                        className={`text-[11px] font-medium px-2 py-0.5 rounded ${
-                          row.calcType === 'percent'
-                            ? 'bg-[#E0F2FE] text-[#0369A1]'
-                            : 'bg-[#F1F5F9] text-[#475569]'
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded whitespace-nowrap ${
+                          row.isMixed
+                            ? 'bg-[#FEF3C7] text-[#B45309]'
+                            : row.calcType === 'percent'
+                              ? 'bg-[#E0F2FE] text-[#0369A1]'
+                              : 'bg-[#F1F5F9] text-[#475569]'
                         }`}
                       >
-                        {row.calcType === 'percent' ? '%' : 'Rp Tetap'}
+                        {row.isMixed ? 'Rp / %' : row.calcType === 'percent' ? '%' : 'Rp Tetap'}
                       </span>
                     </td>
                     {kitchens.map((k, kIdx) => {
@@ -434,25 +444,22 @@ export function KoperasiOpsView({
                             <input
                               autoFocus
                               type="text"
-                              inputMode={row.calcType === 'percent' ? 'decimal' : 'numeric'}
+                              inputMode="numeric"
                               value={editingOps.value}
                               onChange={(e) => {
-                                if (row.calcType === 'percent') {
-                                  setEditingOps({ ...editingOps, value: e.target.value });
-                                } else {
-                                  const n = parseNumericInput(e.target.value);
-                                  setEditingOps({
-                                    ...editingOps,
-                                    value: n > 0 ? formatRp(n, false) : '',
-                                  });
-                                }
+                                const n = parseNumericInput(e.target.value);
+                                setEditingOps({
+                                  ...editingOps,
+                                  value: n > 0 ? formatRp(n, false) : '',
+                                });
                               }}
                               onBlur={() => void commitOpsEdit(row, k, editingOps.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') void commitOpsEdit(row, k, editingOps.value);
                                 else if (e.key === 'Escape') setEditingOps(null);
                               }}
-                              className="w-28 h-8 px-2 text-right num text-xs font-semibold bg-white border rounded focus:outline-none"
+                              placeholder="0"
+                              className="w-32 h-8 px-2 text-right num text-xs font-semibold bg-white border rounded focus:outline-none"
                               style={{ borderColor: t.chart }}
                             />
                           ) : (
@@ -462,11 +469,9 @@ export function KoperasiOpsView({
                                   itemKey: row.itemKey,
                                   kitchenId: k.id,
                                   value:
-                                    row.calcType === 'percent'
-                                      ? String(cell?.value ?? 0)
-                                      : cell?.value
-                                        ? formatRp(cell.value, false)
-                                        : '',
+                                    cell && cell.computedAmount > 0
+                                      ? formatRp(cell.computedAmount, false)
+                                      : '',
                                 })
                               }
                               className="w-full px-2 py-1 text-right rounded hover:bg-white hover:border hover:border-[#CBD5E1] transition-colors cursor-text"
@@ -474,9 +479,9 @@ export function KoperasiOpsView({
                               <span className="num text-xs font-semibold text-[#0F172A] block">
                                 {cell && cell.computedAmount > 0 ? formatRp(cell.computedAmount, false) : '—'}
                               </span>
-                              {row.calcType === 'percent' && (
+                              {cell?.calcType === 'percent' && (
                                 <span className="num text-[11px] font-medium block" style={{ color: t.text }}>
-                                  {formatPercent(cell?.value ?? 0)}
+                                  {formatPercent(cell.value)}
                                 </span>
                               )}
                             </button>
@@ -573,18 +578,29 @@ export function KoperasiOpsView({
               </select>
               <span
                 className={`inline-flex items-center h-9 px-3 text-xs font-medium rounded-lg border ${
-                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
+                  (activeOpsMeta?.calcType ?? newOpsType) === 'percent' && parseNumericInput(newOpsManualRp) === 0
                     ? 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]'
                     : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]'
                 }`}
               >
-                {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'Persentase (%)' : 'Nominal Tetap (Rp)'}
+                {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' && parseNumericInput(newOpsManualRp) === 0
+                  ? 'Persentase (%)'
+                  : 'Nominal Tetap (Rp)'}
               </span>
               <input
                 type="text"
                 inputMode={(activeOpsMeta?.calcType ?? newOpsType) === 'percent' ? 'decimal' : 'numeric'}
                 value={newOpsDefault}
-                onChange={(e) => setNewOpsDefault(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if ((activeOpsMeta?.calcType ?? newOpsType) === 'percent') {
+                    setNewOpsDefault(val);
+                    if (val.trim() !== '') setNewOpsManualRp('');
+                  } else {
+                    const n = parseNumericInput(val);
+                    setNewOpsDefault(n > 0 ? formatRp(n, false) : '');
+                  }
+                }}
                 placeholder={
                   (activeOpsMeta?.calcType ?? newOpsType) === 'percent'
                     ? `Default: ${activeOpsMeta?.defaultValue ?? 0}%`
@@ -592,6 +608,21 @@ export function KoperasiOpsView({
                 }
                 className="h-9 w-36 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
               />
+              {(activeOpsMeta?.calcType ?? newOpsType) === 'percent' && (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={newOpsManualRp}
+                  onChange={(e) => {
+                    const n = parseNumericInput(e.target.value);
+                    setNewOpsManualRp(n > 0 ? formatRp(n, false) : '');
+                    if (n > 0) setNewOpsDefault('');
+                  }}
+                  placeholder="Nominal manual (Rp)"
+                  aria-label="Nominal manual (Rp)"
+                  className="h-9 w-44 px-3 num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#E11D48] focus:outline-none"
+                />
+              )}
               <button
                 onClick={() => void handleAddOpsRow()}
                 disabled={!activeOpsMeta || addingOps}

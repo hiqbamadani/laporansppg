@@ -498,13 +498,15 @@ export function KoperasiOverviewView({
                   <td className="px-5 py-2.5 font-medium text-[#0F172A]">{row.name}</td>
                   <td className="px-3 py-2.5 text-center">
                     <span
-                      className={`text-[11px] font-medium px-2 py-0.5 rounded ${
-                        row.calcType === 'percent'
-                          ? 'bg-[#E0F2FE] text-[#0369A1]'
-                          : 'bg-[#F1F5F9] text-[#475569]'
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded whitespace-nowrap ${
+                        row.isMixed
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : row.calcType === 'percent'
+                            ? 'bg-[#E0F2FE] text-[#0369A1]'
+                            : 'bg-[#F1F5F9] text-[#475569]'
                       }`}
                     >
-                      {row.calcType === 'percent' ? 'Persen' : 'Tetap'}
+                      {row.isMixed ? 'Rp / %' : row.calcType === 'percent' ? 'Persen' : 'Tetap'}
                     </span>
                   </td>
                   {kitchens.map((k, idx) => {
@@ -519,7 +521,7 @@ export function KoperasiOverviewView({
                         {cell && cell.computedAmount > 0 ? (
                           <div>
                             <span className="num text-[#0F172A]">{formatRp(cell.computedAmount, false)}</span>
-                            {row.calcType === 'percent' && (
+                            {cell.calcType === 'percent' && (
                               <p className="text-[11px] num font-medium" style={{ color: t.text }}>
                                 {formatPercent(cell.value)}
                               </p>
