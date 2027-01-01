@@ -39,6 +39,7 @@ interface OverviewViewProps {
   totalRemaining: number;
   recipientSummaries: RecipientSummary[];
   bgnFunds: BgnFund[];
+  priorBgnDiff?: number;
   onQuickTransfer: (recipientId: string, entryType?: TransferEntryType) => void;
   onGoToDaily: () => void;
   onGoToSettings: () => void;
@@ -68,6 +69,7 @@ export function OverviewView({
   totalRemaining,
   recipientSummaries,
   bgnFunds,
+  priorBgnDiff = 0,
   onQuickTransfer,
   onGoToDaily,
   onGoToSettings,
@@ -206,7 +208,8 @@ export function OverviewView({
   const activeRecipientsCount = recipientSummaries.filter((r) => r.status !== 'kosong').length;
   const totalBgnFunds = bgnFunds.reduce((acc, item) => acc + item.amount, 0);
   const bgnKitchenCount = new Set(bgnFunds.map((item) => item.kitchenId)).size;
-  const bgnDiff = totalBgnFunds - totalRevenue;
+  const currentBgnDiff = totalBgnFunds - totalRevenue;
+  const bgnDiff = currentBgnDiff + priorBgnDiff;
   const paidPct = totalNetEntitlement > 0 ? Math.min(100, Math.round((totalTransferred / totalNetEntitlement) * 100)) : 0;
   const fulfilledPct =
     totalNetEntitlement > 0
@@ -321,12 +324,27 @@ export function OverviewView({
           >
             {formatRp(bgnDiff)}
           </p>
-          <p className="mt-1.5 text-xs text-[#475569]">
-            {bgnDiff === 0
-              ? 'Dana BGN sesuai total pendapatan'
-              : bgnDiff > 0
-                ? 'Dana BGN lebih besar dari pendapatan'
-                : 'Dana BGN kurang dari pendapatan'}
+          <p className="mt-1.5 text-[11px] text-[#475569] leading-snug">
+            {priorBgnDiff !== 0 ? (
+              <>
+                Bulan ini{' '}
+                <span className="num font-medium">
+                  {currentBgnDiff > 0 ? '+' : ''}
+                  {formatRp(currentBgnDiff)}
+                </span>{' '}
+                · Sisa lalu{' '}
+                <span className="num font-medium">
+                  {priorBgnDiff > 0 ? '+' : ''}
+                  {formatRp(priorBgnDiff)}
+                </span>
+              </>
+            ) : bgnDiff === 0 ? (
+              'Dana BGN sesuai total pendapatan'
+            ) : bgnDiff > 0 ? (
+              'Dana BGN lebih besar dari pendapatan'
+            ) : (
+              'Dana BGN kurang dari pendapatan'
+            )}
           </p>
         </div>
       </div>

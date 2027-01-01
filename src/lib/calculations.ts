@@ -1,5 +1,6 @@
 import type {
   Allocation,
+  BgnFund,
   DailyEntry,
   Kitchen,
   Recipient,
@@ -11,6 +12,7 @@ export interface SppgHistoryData {
   allocations: Allocation[];
   dailyEntries: DailyEntry[];
   transfers: TransferLog[];
+  bgnFunds: BgnFund[];
 }
 
 export interface SppgCarryoverEntry {

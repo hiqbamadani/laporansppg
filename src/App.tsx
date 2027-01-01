@@ -179,6 +179,12 @@ function AppShell() {
     [data.kitchens, data.recipients, monthKey, data.historyBeforeMonth],
   );
 
+  const priorBgnDiff = useMemo(() => {
+    const priorBgn = data.historyBeforeMonth.bgnFunds.reduce((acc, item) => acc + item.amount, 0);
+    const priorRev = data.historyBeforeMonth.dailyEntries.reduce((acc, item) => acc + item.totalAmount, 0);
+    return priorBgn - priorRev;
+  }, [data.historyBeforeMonth]);
+
   // Auto-open November 2026 only when user chooses sample setup
   const summary = useMemo(
     () =>
@@ -510,6 +516,7 @@ function AppShell() {
                   totalRemaining={summary.totalRemaining}
                   recipientSummaries={summary.recipientSummaries}
                   bgnFunds={data.bgnFunds}
+                  priorBgnDiff={priorBgnDiff}
                   onQuickTransfer={(recId, type) =>
                     openTransferModal({ domain: 'sppg', recipientId: recId, entryType: type })
                   }

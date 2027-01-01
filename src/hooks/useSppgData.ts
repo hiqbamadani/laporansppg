@@ -34,6 +34,7 @@ const EMPTY_HISTORY: SppgHistoryData = {
   allocations: [],
   dailyEntries: [],
   transfers: [],
+  bgnFunds: [],
 };
 
 export function useSppgData(uid: string | undefined, monthKey: string) {
@@ -225,10 +226,11 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
 
     const loadPriorHistory = async () => {
       try {
-        const [allocSnap, dailySnap, txSnap] = await Promise.all([
+        const [allocSnap, dailySnap, txSnap, bgnSnap] = await Promise.all([
           getDocs(query(collection(db, `users/${uid}/allocations`), where('ownerId', '==', uid), limit(1000))),
           getDocs(query(collection(db, `users/${uid}/dailyEntries`), where('ownerId', '==', uid), limit(1500))),
           getDocs(query(collection(db, `users/${uid}/transfers`), where('ownerId', '==', uid), limit(1000))),
+          getDocs(query(collection(db, `users/${uid}/bgnFunds`), where('ownerId', '==', uid), limit(1000))),
         ]);
         if (cancelled) return;
         setHistoryBeforeMonth({
@@ -240,6 +242,9 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
             .filter((x) => x.monthKey < monthKey),
           transfers: txSnap.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<TransferLog, 'id'>) }))
+            .filter((x) => x.monthKey < monthKey),
+          bgnFunds: bgnSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<BgnFund, 'id'>) }))
             .filter((x) => x.monthKey < monthKey),
         });
       } catch (error) {
