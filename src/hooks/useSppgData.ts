@@ -615,7 +615,7 @@ export function useSppgData(uid: string | undefined, monthKey: string) {
         drafts.forEach((d, idx) => {
           const allocId = `${targetMonthKey}_${kitchenId}_${d.recipientId}`;
           keepIds.add(allocId);
-          const cleanPct = Math.max(0, Math.min(100, Math.round(d.percentage * 100) / 100));
+          const cleanPct = Math.max(0, Math.min(100, Math.round(d.percentage * 1_000_000) / 1_000_000));
           const exists = existingForKitchen.find((e) => e.id === allocId);
           if (exists) {
             batch.update(doc(db, 'users', uid, 'allocations', allocId), {

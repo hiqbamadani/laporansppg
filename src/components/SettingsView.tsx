@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -39,10 +39,14 @@ interface SettingsViewProps {
   hideKitchenRates?: boolean;
 }
 
+type SplitInputMode = 'percent' | 'nominal';
+
 interface DraftRow {
   recipientId: string;
   recipientName: string;
   percentageStr: string;
+  exactPct?: number;
+  inputMode?: SplitInputMode;
 }
 
 type SubTab = 'split' | 'matrix' | 'recipients';
@@ -52,7 +56,18 @@ const SEGMENT_PALETTE = SPLIT_SEGMENT_PALETTE;
 function parsePct(raw: string): number {
   const num = parseFloat(raw.replace(',', '.'));
   if (!Number.isFinite(num)) return 0;
-  return Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+  return Math.max(0, Math.min(100, Math.round(num * 1_000_000) / 1_000_000));
+}
+
+function getRowPct(row: DraftRow): number {
+  return row.exactPct !== undefined ? row.exactPct : parsePct(row.percentageStr);
+}
+
+function formatPctInput(value: number): string {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return '0';
+  const rounded = Math.round(num * 100) / 100;
+  return String(rounded);
 }
 
 export function SettingsView({
@@ -76,6 +91,11 @@ export function SettingsView({
   const [pctNotice, setPctNotice] = useState('');
   const [quickNewName, setQuickNewName] = useState('');
   const [creatingQuick, setCreatingQuick] = useState(false);
+  const [addInputMode, setAddInputMode] = useState<SplitInputMode>('percent');
+  const [addInitialValue, setAddInitialValue] = useState('');
+  const [editingSimIdx, setEditingSimIdx] = useState<number | null>(null);
+  const [editingSimRaw, setEditingSimRaw] = useState('');
+  const pendingFocusRef = useRef<{ recipientId: string; mode: SplitInputMode } | null>(null);
 
   // All-kitchen matrix drafts: key = `${kitchenId}::${recipientId}`
   const [matrixDrafts, setMatrixDrafts] = useState<Record<string, string>>({});
@@ -115,11 +135,28 @@ export function SettingsView({
       existing.map((a) => ({
         recipientId: a.recipientId,
         recipientName: a.recipientName,
-        percentageStr: String(a.percentage),
+        percentageStr: formatPctInput(a.percentage),
+        exactPct: a.percentage,
+        inputMode: 'percent',
       })),
     );
+    setEditingSimIdx(null);
+    setEditingSimRaw('');
+    setAddInitialValue('');
     setPctNotice('');
   }, [selectedKitchenId, allocationsByKitchen, monthKey]);
+
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target) return;
+    const selector = `input[data-focus-key="${target.recipientId}::${target.mode}"]`;
+    const el = document.querySelector<HTMLInputElement>(selector);
+    if (el) {
+      el.focus();
+      requestAnimationFrame(() => el.select());
+      pendingFocusRef.current = null;
+    }
+  }, [drafts]);
 
   useEffect(() => {
     const map: Record<string, string> = {};
@@ -137,7 +174,8 @@ export function SettingsView({
   const selectedKitchen = kitchens.find((k) => k.id === selectedKitchenId);
   const selectedRevenue = revenueByKitchen[selectedKitchenId]?.amountTotal ?? 0;
 
-  const draftTotal = Math.round(drafts.reduce((acc, d) => acc + parsePct(d.percentageStr), 0) * 100) / 100;
+  const rawDraftTotal = drafts.reduce((acc, d) => acc + getRowPct(d), 0);
+  const draftTotal = Math.round(rawDraftTotal * 100) / 100;
   const diffPct = Math.round((draftTotal - 100) * 100) / 100;
 
   const isSplitDirty = useMemo(() => {
@@ -145,7 +183,7 @@ export function SettingsView({
     if (orig.length !== drafts.length) return true;
     return drafts.some((d, i) => {
       const o = orig[i];
-      return !o || o.recipientId !== d.recipientId || Math.abs(o.percentage - parsePct(d.percentageStr)) > 0.001;
+      return !o || o.recipientId !== d.recipientId || Math.abs(o.percentage - getRowPct(d)) > 0.000001;
     });
   }, [allocationsByKitchen, selectedKitchenId, drafts]);
 
@@ -177,31 +215,80 @@ export function SettingsView({
       existing.map((a) => ({
         recipientId: a.recipientId,
         recipientName: a.recipientName,
-        percentageStr: String(a.percentage),
+        percentageStr: formatPctInput(a.percentage),
+        exactPct: a.percentage,
+        inputMode: 'percent',
       })),
     );
+    setEditingSimIdx(null);
+    setEditingSimRaw('');
+    setAddInitialValue('');
     setPctNotice('');
   };
 
   const handleAutoBalanceRow = (idx: number) => {
-    const currentVal = parsePct(drafts[idx].percentageStr);
-    const needed = Math.max(0, Math.round((currentVal - diffPct) * 100) / 100);
+    const currentVal = getRowPct(drafts[idx]);
+    const rawDiff = rawDraftTotal - 100;
+    const needed = Math.max(0, Math.min(100, Math.round((currentVal - rawDiff) * 1_000_000) / 1_000_000));
     setDrafts((prev) => {
       const next = [...prev];
-      next[idx] = { ...next[idx], percentageStr: String(needed) };
+      next[idx] = { ...next[idx], percentageStr: formatPctInput(needed), exactPct: needed };
       return next;
     });
+  };
+
+  const buildNewDraftRow = (recipientId: string, recipientName: string): { row: DraftRow; focusMode: SplitInputMode } => {
+    const mode: SplitInputMode = addInputMode === 'nominal' && selectedRevenue > 0 ? 'nominal' : 'percent';
+    const trimmedVal = addInitialValue.trim();
+
+    if (mode === 'nominal') {
+      const rawNominal = trimmedVal ? parseNumericInput(trimmedVal) : 0;
+      const clampedNominal = trimmedVal
+        ? Math.min(rawNominal, selectedRevenue)
+        : rawDraftTotal < 100
+          ? Math.round(((100 - rawDraftTotal) * selectedRevenue) / 100)
+          : 0;
+      const nextPct =
+        selectedRevenue > 0
+          ? Math.max(0, Math.min(100, Math.round((clampedNominal / selectedRevenue) * 100 * 1_000_000) / 1_000_000))
+          : 0;
+      return {
+        row: {
+          recipientId,
+          recipientName,
+          percentageStr: formatPctInput(nextPct),
+          exactPct: nextPct,
+          inputMode: 'nominal',
+        },
+        focusMode: 'nominal',
+      };
+    }
+
+    const defaultPct = trimmedVal
+      ? parsePct(trimmedVal)
+      : rawDraftTotal < 100
+        ? Math.max(0, Math.min(100, Math.round((100 - rawDraftTotal) * 1_000_000) / 1_000_000))
+        : 0;
+    return {
+      row: {
+        recipientId,
+        recipientName,
+        percentageStr: formatPctInput(defaultPct),
+        exactPct: defaultPct,
+        inputMode: 'percent',
+      },
+      focusMode: 'percent',
+    };
   };
 
   const handleAddAllocationRow = () => {
     const rec = recipients.find((r) => r.id === pickRecipientId) || availableRecipients[0];
     if (!rec) return;
-    const defaultPct = diffPct < 0 ? Math.min(100, Math.abs(diffPct)) : 0;
-    setDrafts((prev) => [
-      ...prev,
-      { recipientId: rec.id, recipientName: rec.name, percentageStr: String(defaultPct) },
-    ]);
+    const { row, focusMode } = buildNewDraftRow(rec.id, rec.name);
+    pendingFocusRef.current = { recipientId: rec.id, mode: focusMode };
+    setDrafts((prev) => [...prev, row]);
     setPickRecipientId('');
+    setAddInitialValue('');
   };
 
   const handleQuickCreateAndAdd = async () => {
@@ -209,8 +296,9 @@ export function SettingsView({
     if (!trimmed) return;
     setCreatingQuick(true);
     try {
+      const upperName = trimmed.toUpperCase();
       const newId = await onSaveRecipient({
-        name: trimmed.toUpperCase(),
+        name: upperName,
         roleLabel: '',
         bankName: '',
         accountNumber: '',
@@ -218,13 +306,12 @@ export function SettingsView({
         notes: '',
       });
       if (newId) {
-        const defaultPct = diffPct < 0 ? Math.min(100, Math.abs(diffPct)) : 0;
-        setDrafts((prev) => [
-          ...prev,
-          { recipientId: newId, recipientName: trimmed.toUpperCase(), percentageStr: String(defaultPct) },
-        ]);
+        const { row, focusMode } = buildNewDraftRow(newId, upperName);
+        pendingFocusRef.current = { recipientId: newId, mode: focusMode };
+        setDrafts((prev) => [...prev, row]);
       }
       setQuickNewName('');
+      setAddInitialValue('');
     } finally {
       setCreatingQuick(false);
     }
@@ -240,7 +327,7 @@ export function SettingsView({
         drafts.map((d) => ({
           recipientId: d.recipientId,
           recipientName: d.recipientName,
-          percentage: parsePct(d.percentageStr),
+          percentage: getRowPct(d),
         })),
       );
       setPctNotice(`Skema ${selectedKitchen?.name ?? ''} tersimpan.`);
@@ -481,7 +568,7 @@ export function SettingsView({
                 Skema Persentase {selectedKitchen?.name} — {formatMonthLabel(monthKey)}
               </h2>
               <p className="text-xs text-[#475569] mt-0.5">
-                Perubahan langsung menampilkan simulasi nominal Rupiah dan hanya berlaku untuk bulan {formatMonthLabel(monthKey)}.
+                Ubah persentase (%) atau langsung masukkan nominal (Rp) pada kolom Simulasi Bulan Ini. Perubahan hanya berlaku untuk bulan {formatMonthLabel(monthKey)}.
               </p>
             </div>
             <div className="text-xs font-medium">
@@ -504,7 +591,7 @@ export function SettingsView({
             <div>
               <div className="h-3.5 w-full bg-[#F1F5F9] rounded-full overflow-hidden flex">
                 {drafts.map((row, idx) => {
-                  const pct = parsePct(row.percentageStr);
+                  const pct = getRowPct(row);
                   if (pct <= 0) return null;
                   return (
                     <div
@@ -525,7 +612,7 @@ export function SettingsView({
                       className="w-2 h-2 rounded-sm inline-block"
                       style={{ backgroundColor: SEGMENT_PALETTE[idx % SEGMENT_PALETTE.length] }}
                     />
-                    {row.recipientName} <span className="num text-[#64748B]">{formatPercent(parsePct(row.percentageStr))}</span>
+                    {row.recipientName} <span className="num text-[#64748B]">{formatPercent(getRowPct(row))}</span>
                   </span>
                 ))}
               </div>
@@ -538,8 +625,8 @@ export function SettingsView({
                   <tr className="bg-[#F8FAFB] border-b border-[#E2E6EC] text-xs font-medium text-[#475569]">
                     <th className="text-left px-4 py-2.5 w-[72px]">Urutan</th>
                     <th className="text-left px-3 py-2.5">Penerima</th>
-                    <th className="text-right px-3 py-2.5 w-[180px]">Persentase (%)</th>
-                    <th className="text-right px-3 py-2.5 w-[170px]">Simulasi Bulan Ini</th>
+                    <th className="text-right px-3 py-2.5 w-[165px]">Persentase (%)</th>
+                    <th className="text-right px-3 py-2.5 w-[195px]">Simulasi Bulan Ini</th>
                     <th className="text-right px-4 py-2.5 w-[140px]">Aksi</th>
                   </tr>
                 </thead>
@@ -552,8 +639,10 @@ export function SettingsView({
                     </tr>
                   ) : (
                     drafts.map((row, idx) => {
-                      const pct = parsePct(row.percentageStr);
+                      const pct = getRowPct(row);
                       const simRp = Math.round((selectedRevenue * pct) / 100);
+                      const isEditingSim = editingSimIdx === idx;
+                      const isNominalMode = row.inputMode === 'nominal' && selectedRevenue > 0;
                       return (
                         <tr key={row.recipientId} className="hover:bg-[#F8FAFB]">
                           <td className="px-4 py-2 whitespace-nowrap">
@@ -592,19 +681,102 @@ export function SettingsView({
                               <input
                                 type="text"
                                 inputMode="decimal"
+                                data-focus-key={`${row.recipientId}::percent`}
                                 value={row.percentageStr}
+                                onFocus={() => {
+                                  if (row.inputMode !== 'percent') {
+                                    setDrafts((prev) => {
+                                      const next = [...prev];
+                                      next[idx] = { ...next[idx], inputMode: 'percent' };
+                                      return next;
+                                    });
+                                  }
+                                }}
                                 onChange={(e) => {
                                   const next = [...drafts];
-                                  next[idx] = { ...next[idx], percentageStr: e.target.value };
+                                  next[idx] = {
+                                    ...next[idx],
+                                    percentageStr: e.target.value,
+                                    exactPct: undefined,
+                                    inputMode: 'percent',
+                                  };
                                   setDrafts(next);
                                 }}
-                                className="w-24 h-8 px-2.5 text-right num text-sm bg-white border border-[#CBD5E1] rounded-md focus:border-[#0D9488] focus:outline-none"
+                                aria-label={`Persentase untuk ${row.recipientName}`}
+                                className={`w-24 h-8 px-2.5 text-right num text-sm rounded-md border focus:border-[#0D9488] focus:outline-none ${
+                                  !isNominalMode
+                                    ? 'bg-white border-[#99F6E4] text-[#0F172A]'
+                                    : 'bg-[#F8FAFB] border-[#CBD5E1] text-[#475569]'
+                                }`}
                               />
                               <span className="text-xs text-[#64748B]">%</span>
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 text-right num text-sm text-[#334155] whitespace-nowrap">
-                            {selectedRevenue > 0 ? formatRp(simRp, false) : '—'}
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            {selectedRevenue > 0 ? (
+                              <div className="inline-flex items-center gap-1">
+                                <span className="text-xs text-[#64748B]">Rp</span>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  data-focus-key={`${row.recipientId}::nominal`}
+                                  value={isEditingSim ? editingSimRaw : formatRp(simRp, false)}
+                                  onFocus={(e) => {
+                                    setEditingSimIdx(idx);
+                                    setEditingSimRaw(simRp > 0 ? formatRp(simRp, false) : '');
+                                    if (row.inputMode !== 'nominal') {
+                                      setDrafts((prev) => {
+                                        const next = [...prev];
+                                        next[idx] = { ...next[idx], inputMode: 'nominal' };
+                                        return next;
+                                      });
+                                    }
+                                    requestAnimationFrame(() => e.target.select());
+                                  }}
+                                  onChange={(e) => {
+                                    const rawNum = parseNumericInput(e.target.value);
+                                    const clamped = Math.min(rawNum, selectedRevenue);
+                                    setEditingSimRaw(clamped > 0 ? formatRp(clamped, false) : '');
+                                    const nextPct = Math.max(
+                                      0,
+                                      Math.min(100, Math.round((clamped / selectedRevenue) * 100 * 1_000_000) / 1_000_000),
+                                    );
+                                    setDrafts((prev) => {
+                                      const next = [...prev];
+                                      next[idx] = {
+                                        ...next[idx],
+                                        exactPct: nextPct,
+                                        percentageStr: formatPctInput(nextPct),
+                                        inputMode: 'nominal',
+                                      };
+                                      return next;
+                                    });
+                                  }}
+                                  onBlur={() => {
+                                    setEditingSimIdx(null);
+                                    setEditingSimRaw('');
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  aria-label={`Simulasi nominal untuk ${row.recipientName}`}
+                                  className={`w-32 h-8 px-2.5 text-right num text-sm rounded-md border focus:border-[#0D9488] focus:outline-none ${
+                                    isNominalMode
+                                      ? 'bg-white border-[#0D9488] text-[#0F172A] ring-1 ring-[#99F6E4]'
+                                      : 'bg-white border-[#CBD5E1] text-[#0F172A]'
+                                  }`}
+                                />
+                              </div>
+                            ) : (
+                              <span
+                                className="num text-sm text-[#94A3B8]"
+                                title="Isi pendapatan bulan ini terlebih dahulu untuk memasukkan nominal simulasi"
+                              >
+                                —
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-2 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-2">
@@ -645,7 +817,7 @@ export function SettingsView({
                       <td className="px-3 py-2.5 text-right num">
                         {selectedRevenue > 0
                           ? formatRp(
-                              drafts.reduce((acc, r) => acc + Math.round((selectedRevenue * parsePct(r.percentageStr)) / 100), 0),
+                              drafts.reduce((acc, r) => acc + Math.round((selectedRevenue * getRowPct(r)) / 100), 0),
                               false,
                             )
                           : '—'}
@@ -658,10 +830,80 @@ export function SettingsView({
             </div>
 
             {/* Add Existing or Quick-Create New Recipient */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 p-3 bg-[#F8FAFB] border border-[#E2E6EC] rounded-lg">
+                {/* Input Mode Choice: Persentase (%) vs Nominal (Rp) */}
+                <div
+                  className="inline-flex items-center p-0.5 bg-[#E2E8F0] rounded-lg shrink-0"
+                  role="group"
+                  aria-label="Pilih cara input saat menambah penerima"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddInputMode('percent');
+                      setAddInitialValue('');
+                    }}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                      addInputMode === 'percent'
+                        ? 'bg-white text-[#0F766E] shadow-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Persentase (%)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddInputMode('nominal');
+                      setAddInitialValue('');
+                    }}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                      addInputMode === 'nominal'
+                        ? 'bg-white text-[#0F766E] shadow-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    Nominal (Rp)
+                  </button>
+                </div>
+
+                {/* Optional Initial Value matching selected mode */}
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  {addInputMode === 'nominal' && <span className="text-xs text-[#64748B]">Rp</span>}
+                  <input
+                    type="text"
+                    inputMode={addInputMode === 'nominal' ? 'numeric' : 'decimal'}
+                    value={addInitialValue}
+                    disabled={addInputMode === 'nominal' && selectedRevenue <= 0}
+                    onChange={(e) => {
+                      if (addInputMode === 'nominal') {
+                        const raw = parseNumericInput(e.target.value);
+                        const clamped = selectedRevenue > 0 ? Math.min(raw, selectedRevenue) : raw;
+                        setAddInitialValue(clamped > 0 ? formatRp(clamped, false) : '');
+                      } else {
+                        setAddInitialValue(e.target.value);
+                      }
+                    }}
+                    placeholder={
+                      addInputMode === 'nominal'
+                        ? selectedRevenue > 0
+                          ? rawDraftTotal < 100
+                            ? `Sisa: ${formatRp(Math.round(((100 - rawDraftTotal) * selectedRevenue) / 100), false)}`
+                            : '0'
+                          : 'Isi pendapatan dulu'
+                        : rawDraftTotal < 100
+                          ? `Sisa: ${formatPctInput(100 - rawDraftTotal)}%`
+                          : '0'
+                    }
+                    className="h-9 w-36 px-2.5 text-right num text-xs bg-white border border-[#CBD5E1] rounded-lg focus:border-[#0D9488] focus:outline-none disabled:bg-[#F1F5F9] disabled:text-[#94A3B8]"
+                    aria-label={addInputMode === 'nominal' ? 'Nominal awal (Rp)' : 'Persentase awal (%)'}
+                  />
+                  {addInputMode === 'percent' && <span className="text-xs text-[#64748B]">%</span>}
+                </div>
+
                 {availableRecipients.length > 0 && (
-                  <>
+                  <div className="inline-flex items-center gap-1.5">
                     <select
                       value={pickRecipientId || availableRecipients[0]?.id || ''}
                       onChange={(e) => setPickRecipientId(e.target.value)}
@@ -681,7 +923,7 @@ export function SettingsView({
                       <Plus className="w-3.5 h-3.5" />
                       Tambah
                     </button>
-                  </>
+                  </div>
                 )}
 
                 <div className="inline-flex items-center gap-1.5">
@@ -708,9 +950,15 @@ export function SettingsView({
                     {creatingQuick ? '...' : 'Buat & Tambah'}
                   </button>
                 </div>
+
+                {addInputMode === 'nominal' && selectedRevenue <= 0 && (
+                  <p className="w-full text-[11px] text-[#B45309]">
+                    Pendapatan bulan ini masih Rp 0. Isi pemasukan terlebih dahulu atau pilih mode Persentase (%).
+                  </p>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2.5">
                 {pctNotice && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D]">
                     <Check className="w-3.5 h-3.5" />
