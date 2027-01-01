@@ -18,11 +18,11 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  Landmark,
   Plus,
   TrendingUp,
-  Wallet,
 } from 'lucide-react';
-import type { DailyEntry, Kitchen, RecipientSummary, TransferEntryType } from '../types/sppg';
+import type { BgnFund, DailyEntry, Kitchen, RecipientSummary, TransferEntryType } from '../types/sppg';
 import { formatDateShort, formatMonthLabel, formatNumber, formatPercent, formatRp, getDayName } from '../lib/format';
 import { CHART_STATUS_COLORS, getKitchenTheme } from '../lib/theme';
 
@@ -38,9 +38,11 @@ interface OverviewViewProps {
   totalTransferred: number;
   totalRemaining: number;
   recipientSummaries: RecipientSummary[];
+  bgnFunds: BgnFund[];
   onQuickTransfer: (recipientId: string, entryType?: TransferEntryType) => void;
   onGoToDaily: () => void;
   onGoToSettings: () => void;
+  onGoToBgnFunds: () => void;
 }
 
 type ChartMode = 'stacked' | 'grouped' | 'line';
@@ -65,9 +67,11 @@ export function OverviewView({
   totalTransferred,
   totalRemaining,
   recipientSummaries,
+  bgnFunds,
   onQuickTransfer,
   onGoToDaily,
   onGoToSettings,
+  onGoToBgnFunds,
 }: OverviewViewProps) {
   const [chartMode, setChartMode] = useState<ChartMode>('stacked');
   const [metricMode, setMetricMode] = useState<MetricMode>('amount');
@@ -255,20 +259,36 @@ export function OverviewView({
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-[#F0FDFA] to-white border border-[#99F6E4] rounded-xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#0F766E]">Total Hak Bersih</p>
-            <div className="w-8 h-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="mt-2.5 num text-2xl font-semibold text-[#0F172A] tracking-tight">
-            {formatRp(totalNetEntitlement)}
-          </p>
-          <p className="mt-1.5 text-xs text-[#475569]">
-            Dibagi ke {activeRecipientsCount} penerima aktif
-          </p>
-        </div>
+        {(() => {
+          const totalBgnFunds = bgnFunds.reduce((acc, item) => acc + item.amount, 0);
+          const bgnKitchenCount = new Set(bgnFunds.map((item) => item.kitchenId)).size;
+          return (
+            <button
+              type="button"
+              onClick={onGoToBgnFunds}
+              className="text-left bg-gradient-to-br from-[#F0FDFA] to-white border border-[#99F6E4] hover:border-[#0D9488] rounded-xl p-5 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#0F766E]">Dana dari BGN</p>
+                <div className="w-8 h-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
+                  <Landmark className="w-4 h-4" />
+                </div>
+              </div>
+              <p className="mt-2.5 num text-2xl font-semibold text-[#0F172A] tracking-tight">
+                {formatRp(totalBgnFunds)}
+              </p>
+              <p className="mt-1.5 text-xs text-[#475569]">
+                {bgnFunds.length > 0 ? (
+                  <>
+                    <span className="num font-medium">{bgnFunds.length}</span> transaksi · {bgnKitchenCount} dapur
+                  </>
+                ) : (
+                  'Belum ada transaksi masuk'
+                )}
+              </p>
+            </button>
+          );
+        })()}
 
         <div className="bg-gradient-to-br from-[#ECFDF5] to-white border border-[#A7F3D0] rounded-xl p-5">
           <div className="flex items-center justify-between gap-2">

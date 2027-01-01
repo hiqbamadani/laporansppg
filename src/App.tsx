@@ -509,11 +509,13 @@ function AppShell() {
                   totalTransferred={summary.totalTransferred}
                   totalRemaining={summary.totalRemaining}
                   recipientSummaries={summary.recipientSummaries}
+                  bgnFunds={data.bgnFunds}
                   onQuickTransfer={(recId, type) =>
                     openTransferModal({ domain: 'sppg', recipientId: recId, entryType: type })
                   }
                   onGoToDaily={() => setActiveTab('daily')}
                   onGoToSettings={() => setActiveTab('settings')}
+                  onGoToBgnFunds={() => setActiveTab('bgn_funds')}
                 />
               )}
 
