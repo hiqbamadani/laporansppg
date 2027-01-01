@@ -17,9 +17,9 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
-  Clock,
   Landmark,
   Plus,
+  Scale,
   TrendingUp,
 } from 'lucide-react';
 import type { BgnFund, DailyEntry, Kitchen, RecipientSummary, TransferEntryType } from '../types/sppg';
@@ -204,7 +204,9 @@ export function OverviewView({
   });
 
   const activeRecipientsCount = recipientSummaries.filter((r) => r.status !== 'kosong').length;
-  const settledRecipientsCount = statusBreakdown.lunas.count + statusBreakdown.lebih.count;
+  const totalBgnFunds = bgnFunds.reduce((acc, item) => acc + item.amount, 0);
+  const bgnKitchenCount = new Set(bgnFunds.map((item) => item.kitchenId)).size;
+  const bgnDiff = totalBgnFunds - totalRevenue;
   const paidPct = totalNetEntitlement > 0 ? Math.min(100, Math.round((totalTransferred / totalNetEntitlement) * 100)) : 0;
   const fulfilledPct =
     totalNetEntitlement > 0
@@ -259,36 +261,30 @@ export function OverviewView({
           </p>
         </div>
 
-        {(() => {
-          const totalBgnFunds = bgnFunds.reduce((acc, item) => acc + item.amount, 0);
-          const bgnKitchenCount = new Set(bgnFunds.map((item) => item.kitchenId)).size;
-          return (
-            <button
-              type="button"
-              onClick={onGoToBgnFunds}
-              className="text-left bg-gradient-to-br from-[#F0FDFA] to-white border border-[#99F6E4] hover:border-[#0D9488] rounded-xl p-5 transition-colors cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#0F766E]">Dana dari BGN</p>
-                <div className="w-8 h-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
-                  <Landmark className="w-4 h-4" />
-                </div>
-              </div>
-              <p className="mt-2.5 num text-2xl font-semibold text-[#0F172A] tracking-tight">
-                {formatRp(totalBgnFunds)}
-              </p>
-              <p className="mt-1.5 text-xs text-[#475569]">
-                {bgnFunds.length > 0 ? (
-                  <>
-                    <span className="num font-medium">{bgnFunds.length}</span> transaksi · {bgnKitchenCount} dapur
-                  </>
-                ) : (
-                  'Belum ada transaksi masuk'
-                )}
-              </p>
-            </button>
-          );
-        })()}
+        <button
+          type="button"
+          onClick={onGoToBgnFunds}
+          className="text-left bg-gradient-to-br from-[#F0FDFA] to-white border border-[#99F6E4] hover:border-[#0D9488] rounded-xl p-5 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#0F766E]">Dana dari BGN</p>
+            <div className="w-8 h-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
+              <Landmark className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="mt-2.5 num text-2xl font-semibold text-[#0F172A] tracking-tight">
+            {formatRp(totalBgnFunds)}
+          </p>
+          <p className="mt-1.5 text-xs text-[#475569]">
+            {bgnFunds.length > 0 ? (
+              <>
+                <span className="num font-medium">{bgnFunds.length}</span> transaksi · {bgnKitchenCount} dapur
+              </>
+            ) : (
+              'Belum ada transaksi masuk'
+            )}
+          </p>
+        </button>
 
         <div className="bg-gradient-to-br from-[#ECFDF5] to-white border border-[#A7F3D0] rounded-xl p-5">
           <div className="flex items-center justify-between gap-2">
@@ -313,16 +309,24 @@ export function OverviewView({
 
         <div className="bg-gradient-to-br from-[#FFF7ED] to-white border border-[#FED7AA] rounded-xl p-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#C2410C]">Sisa Belum Transfer</p>
+            <p className="text-xs font-semibold text-[#C2410C]">Selisih Dana BGN-Dapur</p>
             <div className="w-8 h-8 rounded-lg bg-[#F97316] text-white flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
+              <Scale className="w-4 h-4" />
             </div>
           </div>
-          <p className={`mt-2.5 num text-2xl font-semibold tracking-tight ${totalRemaining > 0 ? 'text-[#9A3412]' : 'text-[#0F172A]'}`}>
-            {formatRp(totalRemaining)}
+          <p
+            className={`mt-2.5 num text-2xl font-semibold tracking-tight ${
+              bgnDiff < 0 ? 'text-[#BE123C]' : bgnDiff > 0 ? 'text-[#047857]' : 'text-[#0F172A]'
+            }`}
+          >
+            {formatRp(bgnDiff)}
           </p>
           <p className="mt-1.5 text-xs text-[#475569]">
-            {settledRecipientsCount} dari {activeRecipientsCount} penerima lunas
+            {bgnDiff === 0
+              ? 'Dana BGN sesuai total pendapatan'
+              : bgnDiff > 0
+                ? 'Dana BGN lebih besar dari pendapatan'
+                : 'Dana BGN kurang dari pendapatan'}
           </p>
         </div>
       </div>
